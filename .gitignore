@@ -1,0 +1,9 @@
+# your name, server id and owner secret for the public server list (keep private)
+player_settings.txt
+
+# built on each Mac by make_mac_app.sh (contains this computer's folder path)
+Lua3D Engine.app/
+# Mac folder settings
+.DS_Store
+# temporary test copies
+zz_*.lua
