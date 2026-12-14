@@ -81,6 +81,11 @@ kbd{display:inline-block;min-width:2.2em;text-align:center;padding:1px 7px;borde
 .dl{background:var(--slate);color:#eef1f2}
 .dl .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:center}
 .dl p{color:#b8c3c9}
+.dl h3{margin:22px 0 6px;color:#eef1f2}
+.dl ol{color:#b8c3c9;padding-left:22px;margin:0}
+.dl li{margin:4px 0}
+.dl a{color:#fff;text-underline-offset:3px}
+.dl code{font:14px ui-monospace,Menlo,monospace;background:#26323a;color:#eef1f2;padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
 .note{font:15px "Hanken Grotesk",system-ui,sans-serif;color:#d9e0e3;border:1px solid #3a4a52;border-radius:6px;padding:14px 18px;max-width:30ch}
 [hidden]{display:none!important}
 /* settings */
@@ -499,7 +504,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 </svg></div>
     <div>
       <h1>Lua 3D Engine</h1>
-      <p>A first-person game I am building from scratch in Lua. Four maps, eleven weapons, a buggy, a biplane and a sandbox for building your own machines.</p>
+      <p>A first-person game I am building from scratch in Lua. Four maps, thirteen weapons, a buggy, a biplane and a sandbox for building your own machines.</p>
     </div>
   </div>
   <figure class="hero">
@@ -521,7 +526,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 
 <section class="band alt" id="weapons"><div class="wrap side">
   <div class="txt">
-    <h2>Eleven weapons in seven slots</h2>
+    <h2>Thirteen weapons in seven slots</h2>
     <p>Press a number to open that slot, and press it again to go down the list. Click or press Enter to take a weapon out; right click closes the picker.</p>
     <p>The slot you are holding turns into a wide orange box with a picture of your weapon. The one you used before it turns grey, so you can swap back quickly.</p>
     <table>
@@ -529,7 +534,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
       <tbody>
         <tr><td>1</td><td>Crowbar, fork and knife, spike shield</td></tr>
         <tr><td>2</td><td>Pistol, paint gun</td></tr>
-        <tr><td>3</td><td>Crossbow</td></tr>
+        <tr><td>3</td><td>Crossbow, revolver, shotgun</td></tr>
         <tr><td>4</td><td>Portal gun</td></tr>
         <tr><td>5</td><td>Flamethrower</td></tr>
         <tr><td>6</td><td>Rocket launcher</td></tr>
@@ -564,6 +569,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
     <h2>Play with friends</h2>
     <p>Choose Multiplayer on the start screen to host a game or join one from the server list. Everyone shares the host's world, including the buggy, the plane and every prop, and there is a text chat.</p>
     <p>If the host leaves, another player takes over and the game keeps going. Single player works offline.</p>
+    <p>The host can turn on <strong>deathmatch</strong> in the lobby: kills, a scoreboard and a kill feed, first to the kill goal wins. Cheats and the console are off while it runs.</p>
     <h3 style="margin-top:28px">Main keys</h3>
     <table>
       <tbody>
@@ -579,12 +585,31 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
   <figure><img class="shot" src="title.jpg" alt="The start screen with Singleplayer and Multiplayer buttons and game options" width="1280" height="720" loading="lazy"><figcaption>The start screen, with options for portals, parachute, fuel and more.</figcaption></figure>
 </div></section>
 
+<section class="band alt" id="twomice"><div class="wrap">
+  <h2>Two mice</h2>
+  <p>Plug in a second mouse and the game reads each one on its own (Mac).</p>
+  <div class="pair">
+    <div><h3>Desk VR</h3><p class="list">Each mouse is one hand. Move it to move the hand, scroll to reach forward. Grab guns off the table, flick the revolver open and load it round by round, spin the cylinder, pump the shotgun with your other hand, swing the crowbar, and load the rocket launcher by hand.</p></div>
+    <div><h3>Two players</h3><p class="list">Each player gets their own paper cursor. Share one body (one arm each, or one plays while the other works the spawn menu), or play two characters: a second window opens on your other screen, or the screen splits in half.</p></div>
+  </div>
+</div></section>
+
 <section class="band dl" id="download"><div class="wrap">
   <div>
     <h2>Download</h2>
     <p>Lua 3D Engine runs on Mac and Windows and is free.</p>
+    <h3>Mac</h3>
+    <ol>
+      <li>Install <a href="https://brew.sh">Homebrew</a>, then in Terminal: <code>brew install luajit sdl2 sdl2_image sdl2_mixer</code></li>
+      <li>Unzip the game, right-click <code>run_game.command</code> and choose Open (the first time only, because the Mac blocks a double-click on downloaded files).</li>
+    </ol>
+    <h3>Windows</h3>
+    <ol>
+      <li>Install <a href="https://www.msys2.org">MSYS2</a>, then in its MINGW64 window: <code>pacman -S mingw-w64-x86_64-luajit mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_image mingw-w64-x86_64-SDL2_mixer</code></li>
+      <li>Unzip the game, right-click <code>run_windows.ps1</code> and choose Run with PowerShell.</li>
+    </ol>
   </div>
-  <p class="note">There is no public download yet. This page will link to it once it is ready.</p>
+  <p class="note"><a href="https://github.com/hello-man13/luaenginemod-game/archive/refs/heads/main.zip">Download the game</a> (ZIP, about 40 MB)<br><br>Or see the code on <a href="https://github.com/hello-man13/luaenginemod-game">GitHub</a>.</p>
 </div></section>
 
 <footer class="band"><div class="wrap">
