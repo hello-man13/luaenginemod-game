@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 592 592" width="592" height="592">
+  <!-- Lem (Lua Engine Mod) logo, animated. Plain colours and paths only (no url(#...) links),
+       so it draws the same inside any page. The frame leaves room round the ring
+       so the tumbling small cube is never cut off. -->
+
+  <!-- the orbit -->
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#808080" stroke-width="7" stroke-dasharray="27 15"/>
+
+  <g transform="translate(9 9)">
+    <!-- the big cube: front 230 x 230, depth 64 to the back-left, outside corners rounded -->
+    <path d="M164.00,164.00 L105.00,105.00 Q110.00,100.00 120.00,100.00 L310.00,100.00 Q330.00,100.00 344.14,114.14 L379.86,149.86 Q386.32,156.32 389.83,164.00 L164.00,164.00 Z" fill="#4545cc"/>
+    <path d="M164.00,164.00 L164.00,389.83 Q156.32,386.32 149.86,379.86 L114.14,344.14 Q100.00,330.00 100.00,310.00 L100.00,120.00 Q100.00,110.00 105.00,105.00 L164.00,164.00 Z" fill="#00005c"/>
+    <path d="M164.00,164.00 L389.83,164.00 Q394.00,173.14 394.00,184.00 L394.00,374.00 Q394.00,394.00 374.00,394.00 L184.00,394.00 Q173.14,394.00 164.00,389.83 L164.00,164.00 Z" fill="#05058f"/>
+    <!-- the three edges that meet at the near corner catch the light -->
+    <path d="M164,164 L105.00,105.00 M164,164 L389.83,164.00 M164,164 L164.00,389.83" fill="none" stroke="#8a8af0" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+
+    <!-- the white circle stays a circle -->
+    <circle cx="342" cy="214" r="34" fill="#ffffff"/>
+
+    <!-- the name -->
+    <text x="279" y="352" text-anchor="middle" fill="#ffffff"
+          font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="104" font-weight="400"
+          letter-spacing="-2">Lem</text>
+  </g>
+
+  <!-- the small cube: a real 3D cube that travels round the orbit, rolling and spinning.
+       The light stays at the top left, so its faces brighten and darken as it turns. -->
+  <g id="moon" stroke-linejoin="round" stroke-width="7"></g>
+  <script><![CDATA[
+  (function () {
+    var NS = "http://www.w3.org/2000/svg";
+    var moon = document.getElementById("moon");
+    var CX = 256, CY = 256, R = 236, H = 29;          // orbit centre and radius, half the cube's edge
+    var START = Math.atan2(-196, 136);                 // where the small cube sat in the still logo
+    var ORBIT = 14;                                    // seconds for one trip round
+    // screen axes: x right, y down, z into the screen. Light comes from the top left, a little in front.
+    var L = norm([-0.55, -0.75, -0.6]);
+    var V = [];
+    for (var i = 0; i < 8; i++) V.push([i & 1 ? H : -H, i & 2 ? H : -H, i & 4 ? H : -H]);
+    var F = [[0,1,3,2,[0,0,-1]],[4,6,7,5,[0,0,1]],[0,2,6,4,[-1,0,0]],
+             [1,5,7,3,[1,0,0]],[0,4,5,1,[0,-1,0]],[2,3,7,6,[0,1,0]]];
+    var polys = F.map(function () { var p = document.createElementNS(NS, "polygon"); moon.appendChild(p); return p; });
+    var dark = [0, 0, 76], light = [96, 96, 224];
+
+    function norm(v) { var l = Math.hypot(v[0], v[1], v[2]); return [v[0]/l, v[1]/l, v[2]/l]; }
+    function rot(v, ax, ay, az) {
+      var x = v[0], y = v[1], z = v[2], c, s, t;
+      c = Math.cos(ax); s = Math.sin(ax); t = y*c - z*s; z = y*s + z*c; y = t;   // tumble
+      c = Math.cos(ay); s = Math.sin(ay); t = x*c + z*s; z = -x*s + z*c; x = t;  // spin
+      c = Math.cos(az); s = Math.sin(az); t = x*c - y*s; y = x*s + y*c; x = t;   // roll along the ring
+      return [x, y, z];
+    }
+
+    var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var t0 = null;
+    function frame(now) {
+      if (t0 === null) t0 = now;
+      var t = still ? 0 : (now - t0) / 1000;
+      var a = START + t * 2 * Math.PI / ORBIT;         // clockwise on screen
+      var px = CX + R * Math.cos(a), py = CY + R * Math.sin(a);
+      var roll = a * R / H * 0.5;                       // turns as if rolling along the ring
+      var ax = 0.45 + t * 0.9, ay = 0.6 + t * 1.3;
+      var P = V.map(function (v) { return rot(v, ax, ay, roll); });
+      var order = [];
+      F.forEach(function (f, i) {
+        var n = rot(f[4], ax, ay, roll);
+        if (n[2] >= 0) { polys[i].setAttribute("visibility", "hidden"); return; }
+        var d = Math.max(0, n[0]*L[0] + n[1]*L[1] + n[2]*L[2]);
+        var k = 0.15 + 0.85 * d;
+        var col = "rgb(" + [0,1,2].map(function (j) { return Math.round(dark[j] + (light[j]-dark[j]) * k); }) + ")";
+        var pts = f.slice(0, 4).map(function (j) { return (px + P[j][0]).toFixed(1) + "," + (py + P[j][1]).toFixed(1); }).join(" ");
+        var depth = (P[f[0]][2] + P[f[1]][2] + P[f[2]][2] + P[f[3]][2]) / 4;
+        polys[i].setAttribute("points", pts);
+        polys[i].setAttribute("fill", col);
+        polys[i].setAttribute("stroke", col);
+        polys[i].setAttribute("visibility", "visible");
+        order.push([depth, polys[i]]);
+      });
+      order.sort(function (p, q) { return q[0] - p[0]; }).forEach(function (o) { moon.appendChild(o[1]); });
+      if (!still) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+  ]]></script>
+</svg>

@@ -11,16 +11,25 @@ local serverList = {
 local isWindows = package.config:sub(1, 1) == "\\"
 local gameDirectory = ""
 local config = {}
-local pendingList = nil   -- file the list download is being written to
 
 local function shellQuote(value)
   if isWindows then return '"' .. value:gsub('"', '') .. '"' end
   return "'" .. value:gsub("'", "'\\''") .. "'"
 end
 
+-- every running copy of the game gets its own tag, so two copies on one
+-- computer never read (and delete) each other's answers
+local runTag
 local function temporaryPath(name)
+  if not runTag then
+    local file = io.open(isWindows and "NUL" or "/dev/urandom", "rb")
+    local bytes = file and not isWindows and file:read(4) or nil
+    if file then file:close() end
+    runTag = bytes and (bytes:gsub(".", function(c) return string.format("%02x", c:byte()) end)) or
+      string.format("%08x", math.floor((os.time() * 1000 + os.clock() * 1e6) % 4294967296))
+  end
   local base = isWindows and (os.getenv("TEMP") or ".") or "/tmp"
-  return base .. (isWindows and "\\" or "/") .. "lua3d_" .. name
+  return base .. (isWindows and "\\" or "/") .. "lua3d_" .. runTag .. "_" .. name
 end
 
 -- ---------- tiny JSON (enough for the server list) ----------
@@ -137,7 +146,24 @@ function serverList.saveSettings()
   local s = serverList.settings
   local file = io.open(settingsPath(), "w")
   if not file then return end
-  file:write("name=", s.name, "\n", "serverId=", s.serverId, "\n", "secret=", s.secret, "\n")
+  -- refresh = login ticket (keeps you signed in; never your password)
+  file:write("name=", s.name, "\n", "serverId=", s.serverId, "\n", "secret=", s.secret, "\n",
+    "account=", s.account or "", "\n", "refresh=", s.refresh or "", "\n")
+  -- pause menu checkboxes (1 = on, 0 = off)
+  for _, key in ipairs({ "parachute", "fuel", "noExplode", "infHealth", "carArmor", "padGun" }) do
+    if s[key] == "1" or s[key] == "0" then file:write(key, "=", s[key], "\n") end
+  end
+  -- pause menu SETTINGS page (numbers only)
+  for _, key in ipairs({ "volume", "brightness", "fullscreen", "smoothFonts", "fontSize" }) do
+    if type(s[key]) == "string" and s[key]:match("^%d+$") then file:write(key, "=", s[key], "\n") end
+  end
+  -- controller gun mode: the learned aim, "x,y,z" (weapon/controller.lua)
+  if type(s.padAim) == "string" and s.padAim:match("^[%-%d%.,]+$") then file:write("padAim=", s.padAim, "\n") end
+  -- DESK VR (weapon/vr_desk.lua): on / off, grab toggle or hold, which mouse is each hand
+  -- TWO PLAYERS (weapon/two_players.lua): off / one / two, each player's mouse, player 1's arm
+  for _, key in ipairs({ "vr", "vrGrab", "vrLeft", "vrRight", "tp", "tpP1", "tpP2", "tpArm", "tpOne" }) do
+    if type(s[key]) == "string" and s[key]:match("^[%w]*$") then file:write(key, "=", s[key], "\n") end
+  end
   file:close()
 end
 
@@ -164,32 +190,55 @@ local function loadSettings()
   if changed then serverList.saveSettings() end
 end
 
--- ---------- talking to Supabase ----------
-local function call(functionName, payload, outputPath, wait)
+-- ---------- talking to Supabase (always in the background) ----------
+-- Files that may hold a password are readable only by you, and deleted as soon
+-- as the request is done.
+local function privateFiles()
+  if isWindows then return end
+  local ok, ffi = pcall(require, "ffi")
+  if ok then
+    pcall(ffi.cdef, "unsigned short umask(unsigned short mask);")
+    pcall(function() ffi.C.umask(tonumber("077", 8)) end)
+  end
+end
+
+local jobs = {}        -- running requests: name -> {path, started, done}
+local jobCounter = 0
+
+-- path: "/rest/v1/rpc/name" or "/auth/v1/..."; token: signed-in ticket or nil.
+-- done(result, rawText) runs later from serverList.update(); nil done = fire and forget.
+local function request(path, payload, token, done, wait)
   if not serverList.enabled then return false end
-  local payloadPath = temporaryPath(functionName .. "_payload.json")
+  jobCounter = jobCounter + 1
+  local id = tostring(jobCounter)
+  local payloadPath = temporaryPath("request_" .. id .. ".json")
+  local outputPath = temporaryPath("answer_" .. id .. ".json")
+  os.remove(outputPath) -- (never read an old answer)
   local file = io.open(payloadPath, "w")
   if not file then return false end
   file:write(encode(payload))
   file:close()
-  -- Old "anon" keys (eyJ...) also go in the Authorization header; the newer
-  -- publishable keys (sb_publishable_...) must only be sent as "apikey".
-  local authorization = ""
-  if not config.anonKey:match("^sb_") then
-    authorization = " -H " .. shellQuote("Authorization: Bearer " .. config.anonKey)
+  local headers = " -H " .. shellQuote("apikey: " .. config.anonKey) ..
+    " -H " .. shellQuote("Content-Type: application/json")
+  -- signed in: send the login ticket. Not signed in: old "anon" keys (eyJ...)
+  -- also go here; the newer publishable keys must only be sent as "apikey".
+  if token then
+    headers = headers .. " -H " .. shellQuote("Authorization: Bearer " .. token)
+  elseif not config.anonKey:match("^sb_") then
+    headers = headers .. " -H " .. shellQuote("Authorization: Bearer " .. config.anonKey)
   end
-  local command = "curl -4 -s -m 8 -X POST " ..
-    shellQuote(config.url .. "/rest/v1/rpc/" .. functionName) ..
-    " -H " .. shellQuote("apikey: " .. config.anonKey) .. authorization ..
-    " -H " .. shellQuote("Content-Type: application/json") ..
+  local command = "curl -4 -s -m 10 -X POST " .. shellQuote(config.url .. path) .. headers ..
     " --data-binary @" .. shellQuote(payloadPath)
-  if outputPath then
-    -- write to a .part file and rename when complete, so we never read half a list
+  local remove = isWindows and (" & del /q " .. shellQuote(payloadPath)) or
+    ("; rm -f " .. shellQuote(payloadPath))
+  if done then
+    -- write to a .part file and rename when complete, so we never read half an answer
     command = command .. " -o " .. shellQuote(outputPath .. ".part") ..
-      (isWindows and " && move /y " or " && mv ") ..
-      shellQuote(outputPath .. ".part") .. " " .. shellQuote(outputPath)
+      (isWindows and " & move /y " or "; mv ") ..
+      shellQuote(outputPath .. ".part") .. " " .. shellQuote(outputPath) .. remove
+    jobs[id] = {path = outputPath, started = os.time(), done = done}
   else
-    command = command .. (isWindows and " > NUL" or " > /dev/null")
+    command = command .. (isWindows and " > NUL" or " > /dev/null") .. remove
   end
   if wait then
     os.execute(command)
@@ -201,6 +250,184 @@ local function call(functionName, payload, outputPath, wait)
   return true
 end
 
+-- Call every frame: picks up finished answers.
+function serverList.update()
+  for id, job in pairs(jobs) do
+    local file = io.open(job.path, "r")
+    if file then
+      local text = file:read("*a")
+      file:close()
+      os.remove(job.path)
+      jobs[id] = nil
+      local ok, result = pcall(decode, text)
+      job.done(ok and result or nil, text)
+    elseif os.time() - job.started > 12 then
+      jobs[id] = nil
+      job.done(nil, nil) -- no answer (offline / unreachable)
+    end
+  end
+  -- keep the login ticket fresh (it lasts about an hour)
+  local account = serverList.account
+  if account.accessToken and account.expiresAt and os.time() > account.expiresAt - 300 and
+    not account.refreshing then
+    serverList.refreshLogin()
+  end
+  if account.accessToken and os.time() >= (account.nextCheck or 0) then
+    serverList.checkAccount()
+  end
+end
+
+-- ---------- accounts ----------
+-- Supabase accounts need an email: the username becomes a made-up address.
+-- No real email is used or sent (turn OFF "Confirm email" in Supabase).
+local emailDomain = "players.lua3d.example"
+serverList.account = {}      -- username, accessToken, expiresAt (+ refresh in settings)
+serverList.authStatus = ""
+
+function serverList.validUsername(name)
+  return type(name) == "string" and name:match("^[%w_]+$") ~= nil and #name >= 3 and #name <= 16
+end
+
+-- "Was my account removed?" Asked after signing in and every minute.
+function serverList.checkAccount()
+  local token = serverList.account.accessToken
+  if not token then return end
+  serverList.account.nextCheck = os.time() + 60
+  request("/rest/v1/rpc/my_account_status", {}, token, function(result, raw)
+    if type(result) == "string" and result ~= "" then
+      local reason = result:upper():gsub("[^%w ]", ""):sub(1, 40)
+      serverList.signOut()
+      serverList.removedReason = reason
+      serverList.authStatus = "ACCOUNT REMOVED - " .. reason
+    end
+  end)
+end
+
+local function storeLogin(result)
+  local account = serverList.account
+  account.accessToken = result.access_token
+  account.expiresAt = result.expires_at or (os.time() + (tonumber(result.expires_in) or 3600))
+  local email = result.user and result.user.email or ""
+  account.username = (email:match("^([^@]+)@") or account.username or "player"):upper()
+  local s = serverList.settings
+  s.account = account.username
+  s.refresh = result.refresh_token or s.refresh
+  s.name = account.username
+  serverList.saveSettings()
+  serverList.removedReason = nil
+  serverList.checkAccount()
+end
+
+local function authMessage(result, raw)
+  if not raw then return "COULD NOT REACH THE ACCOUNT SERVER" end
+  local text = type(result) == "table" and
+    (result.msg or result.error_description or result.message or result.error) or ""
+  text = tostring(text):lower()
+  if text:find("already") then return "THAT USERNAME IS TAKEN" end
+  if text:find("invalid login") or text:find("invalid_credentials") then
+    return "WRONG USERNAME OR PASSWORD"
+  end
+  if text:find("password") then return "PASSWORD MUST BE AT LEAST 6 CHARACTERS" end
+  if text:find("signup") and text:find("disabled") then return "NEW ACCOUNTS ARE TURNED OFF IN SUPABASE" end
+  if text:find("rate") or text:find("too many") then return "TOO MANY TRIES - WAIT A MINUTE" end
+  if text:find("email") or text:find("confirm") then return "TURN OFF CONFIRM EMAIL IN SUPABASE" end
+  return "ACCOUNT ERROR - CHECK SUPABASE SETUP"
+end
+
+-- Create an account. finished(true/false) is called when done.
+function serverList.signUp(username, password, finished)
+  if not serverList.validUsername(username) then
+    serverList.authStatus = "USERNAME: 3 TO 16 LETTERS, NUMBERS OR _"
+    return
+  end
+  if #password < 6 then serverList.authStatus = "PASSWORD MUST BE AT LEAST 6 CHARACTERS" return end
+  serverList.authStatus = "CREATING ACCOUNT..."
+  privateFiles()
+  request("/auth/v1/signup", {
+    email = username:lower() .. "@" .. emailDomain,
+    password = password,
+    data = {username = username, display_name = username},
+  }, nil, function(result, raw)
+    if type(result) == "table" and result.access_token then
+      storeLogin(result)
+      serverList.authStatus = "WELCOME, " .. serverList.account.username
+      if finished then finished(true) end
+    elseif type(result) == "table" and result.id and not result.access_token then
+      serverList.authStatus = "TURN OFF CONFIRM EMAIL IN SUPABASE, THEN SIGN IN"
+      if finished then finished(false) end
+    else
+      serverList.authStatus = authMessage(result, raw)
+      if finished then finished(false) end
+    end
+  end)
+end
+
+-- Sign in to an existing account.
+function serverList.signIn(username, password, finished)
+  if not serverList.validUsername(username) then
+    serverList.authStatus = "USERNAME: 3 TO 16 LETTERS, NUMBERS OR _"
+    return
+  end
+  serverList.authStatus = "SIGNING IN..."
+  privateFiles()
+  request("/auth/v1/token?grant_type=password", {
+    email = username:lower() .. "@" .. emailDomain,
+    password = password,
+  }, nil, function(result, raw)
+    if type(result) == "table" and result.access_token then
+      storeLogin(result)
+      serverList.authStatus = "SIGNED IN AS " .. serverList.account.username
+      if finished then finished(true) end
+    else
+      serverList.authStatus = authMessage(result, raw)
+      if finished then finished(false) end
+    end
+  end)
+end
+
+-- Use the saved login ticket (on start, and before it runs out).
+function serverList.refreshLogin(finished)
+  local s = serverList.settings
+  if not serverList.enabled or not s.refresh or s.refresh == "" then return end
+  serverList.account.refreshing = true
+  serverList.account.username = serverList.account.username or (s.account ~= "" and s.account) or nil
+  request("/auth/v1/token?grant_type=refresh_token", {refresh_token = s.refresh}, nil,
+    function(result, raw)
+      serverList.account.refreshing = false
+      if type(result) == "table" and result.access_token then
+        storeLogin(result)
+        if finished then finished(true) end
+      elseif raw then
+        -- ticket no longer valid: signed out
+        serverList.signOut()
+        if finished then finished(false) end
+      end
+    end)
+end
+
+function serverList.signedIn()
+  return serverList.account.accessToken ~= nil
+end
+
+-- A signed-in call to an account-server function (done(result, raw) comes
+-- later from serverList.update()). Returns false when not signed in.
+function serverList.rpc(name, payload, done)
+  local token = serverList.account.accessToken
+  if not token then return false end
+  return request("/rest/v1/rpc/" .. name, payload or {}, token, done)
+end
+
+function serverList.signOut()
+  local s = serverList.settings
+  if serverList.account.accessToken then serverList.remove(false) end
+  serverList.account = {}
+  s.refresh = ""
+  s.account = ""
+  serverList.saveSettings()
+  serverList.authStatus = "SIGNED OUT"
+end
+
+-- ---------- the server list ----------
 function serverList.load(directory)
   gameDirectory = directory or ""
   loadSettings()
@@ -211,57 +438,73 @@ function serverList.load(directory)
   config.url = url
   serverList.enabled = url:match("^https://[%w%-%.]+$") ~= nil and key:match("^[%w%-_%.]+$") ~= nil
   serverList.status = serverList.enabled and "" or "PUBLIC LIST OFF - SEE SUPABASE_SETUP.MD"
+  if serverList.enabled then serverList.refreshLogin() end
 end
 
--- Host: add/refresh our server on the public list (every ~20 s while hosting).
+-- Host (signed in): add/refresh MY server (every ~20 s while hosting).
 function serverList.announce(info)
-  local s = serverList.settings
-  return call("announce_server", {
-    p_id = s.serverId, p_secret = s.secret, p_name = info.name,
+  local token = serverList.account.accessToken
+  if not token then return false end
+  -- what came back is shown in the host's lobby (PUBLIC LIST: ...)
+  return request("/rest/v1/rpc/announce_my_server", {
     p_port = info.port or 27015, p_players = info.players or 1,
     p_max_players = info.maxPlayers or 12, p_portals = info.portals ~= false,
-  })
+    p_local_address = info.localAddress, -- (home network; the list hands it only to players on it)
+    -- the hidden game id (host hand-over: players find the game again by it).
+    -- Left out if the Supabase script for it was not run yet.
+    p_game_id = not serverList.noGameId and info.gameId or nil,
+  }, token, function(result, raw)
+    if type(result) == "table" and tostring(result.code) == "PGRST202" and not serverList.noGameId then
+      serverList.noGameId = true -- (old database: announce again without it)
+      serverList.announceStatus = "SENDING..."
+      serverList.retryAnnounce = true
+      return
+    end
+    if result == true then
+      serverList.announceStatus = "ON THE PUBLIC LIST"
+    elseif result == false then
+      serverList.announceStatus = "REFUSED (ACCOUNT REMOVED OR NO IP SEEN)"
+    elseif not raw then
+      serverList.announceStatus = "COULD NOT REACH THE SERVER LIST"
+    else
+      local why = type(result) == "table" and (result.message or result.msg or result.error) or tostring(raw)
+      serverList.announceStatus = "ERROR: " .. tostring(why):upper():sub(1, 40)
+    end
+  end)
 end
 
--- Host: take our server off the list (wait=true when quitting).
+-- Host hand-over: the listed server of this game (by its hidden id), or nil
+function serverList.findGame(gameId)
+  for _, s in ipairs(serverList.servers or {}) do
+    if gameId and s.game_id == gameId then return s end
+  end
+end
+
+-- Host: take MY server off the list (wait=true when quitting).
 function serverList.remove(wait)
-  local s = serverList.settings
-  return call("remove_server", { p_id = s.serverId, p_secret = s.secret }, nil, wait)
+  local token = serverList.account.accessToken
+  if not token then return false end
+  return request("/rest/v1/rpc/remove_my_server", {}, token, nil, wait)
 end
 
--- Everyone: start downloading the list (read it later with poll).
+-- Everyone: download the list (shown when it arrives).
 function serverList.refresh()
   if not serverList.enabled then return end
-  pendingList = temporaryPath("server_list.json")
-  os.remove(pendingList)
   serverList.status = "LOADING SERVERS"
-  call("list_servers", {}, pendingList)
-  serverList.requestedAt = os.time()
+  request("/rest/v1/rpc/list_servers", {}, serverList.account.accessToken, function(result, raw)
+    if not raw then
+      serverList.status = "COULD NOT REACH THE SERVER LIST"
+    elseif type(result) == "table" and (result[1] ~= nil or next(result) == nil) then
+      serverList.servers = result
+      serverList.status = #result == 0 and "NO SERVERS ONLINE" or ""
+    else
+      serverList.servers = {}
+      serverList.status = "SERVER LIST ERROR - CHECK SUPABASE SETUP"
+    end
+  end)
 end
 
--- Everyone: pick up the downloaded list when it's ready.
-function serverList.poll()
-  if not pendingList then return end
-  local file = io.open(pendingList, "r")
-  if not file then
-    if serverList.requestedAt and os.time() - serverList.requestedAt > 10 then
-      serverList.status = "COULD NOT REACH THE SERVER LIST"
-      pendingList = nil
-    end
-    return
-  end
-  local text = file:read("*a")
-  file:close()
-  os.remove(pendingList)
-  pendingList = nil
-  local ok, result = pcall(decode, text)
-  if ok and type(result) == "table" and (result[1] ~= nil or next(result) == nil) then
-    serverList.servers = result
-    serverList.status = #result == 0 and "NO SERVERS ONLINE" or ""
-  else
-    serverList.servers = {}
-    serverList.status = "SERVER LIST ERROR - CHECK SUPABASE SETUP"
-  end
-end
+-- (kept for older callers) the list now arrives through serverList.update()
+function serverList.poll() serverList.update() end
 
 return serverList

@@ -6,7 +6,9 @@ local ai = {}
 
 local SIGHT_RANGE = 26
 local SIGHT_FOV_COS = math.cos(math.rad(70)) -- 140 degree view cone
-local HEAR_RANGE = 4.5                       -- notices you this close even from behind
+local FEEL_RANGE = 1.5                       -- notices you this close even from behind
+-- Footsteps: each step makes a noise (radius set by the game: run loud,
+-- walk medium, crouch quiet). Boxes in the way muffle it to half the range.
 local ATTACK_RANGE = 14
 local PREFERRED_RANGE = 7
 local PATROL_SPEED = 1.0
@@ -87,7 +89,7 @@ local function pickPatrolPoint(enemy, ctx)
     local angle = math.random() * math.pi * 2
     local reach = 3 + math.random() * 7
     local x, z = homeX + math.sin(angle) * reach, homeZ + math.cos(angle) * reach
-    if math.abs(x) < 38 and math.abs(z) < 38 and
+    if math.abs(x) < 495 and math.abs(z) < 495 and
       not pointInsideCube(x, z, ctx.cubes, ctx.radius + 0.3) then
       return x, z
     end
@@ -126,7 +128,21 @@ function ai.update(enemy, dt, ctx)
       (player.z - enemy.z) / math.max(distance, 0.001)
     local inCone = forwardX * toX + forwardZ * toZ >= SIGHT_FOV_COS
     local alerted = enemy.aiState == "chase" or enemy.aiState == "attack"
-    canSee = inCone or distance <= HEAR_RANGE or alerted
+    canSee = inCone or distance <= FEEL_RANGE or alerted
+  end
+  -- Heard a footstep: go and check where it came from.
+  local noise = ctx.noise
+  if noise and noise.id ~= enemy.lastHeardId and not ctx.playerDead then
+    enemy.lastHeardId = noise.id
+    local reach = noise.radius
+    if ctx.soundBlocked and ctx.soundBlocked(noise.x, noise.z) then reach = reach * 0.5 end
+    if distance2D(enemy.x, enemy.z, noise.x, noise.z) <= reach and not canSee then
+      enemy.heardTime = 0.8
+      enemy.lastSeenX, enemy.lastSeenZ = noise.x, noise.z
+      if enemy.aiState == "patrol" or enemy.aiState == "search" then
+        setState(enemy, "search") -- walk to the sound, then look around
+      end
+    end
   end
   -- Getting shot always makes it notice you.
   if enemy.flashTime > 0 and not ctx.playerDead then
@@ -139,6 +155,11 @@ function ai.update(enemy, dt, ctx)
 
   local state = enemy.aiState
   local wantsToShoot = false
+  -- Just heard something: turn toward it first.
+  if enemy.heardTime and enemy.heardTime > 0 then
+    enemy.heardTime = enemy.heardTime - dt
+    if enemy.lastSeenX then faceToward(enemy, enemy.lastSeenX, enemy.lastSeenZ, dt, 6) end
+  end
 
   if ctx.playerDead and (state == "chase" or state == "attack") then
     setState(enemy, "patrol")

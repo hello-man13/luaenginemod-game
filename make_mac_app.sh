@@ -21,6 +21,16 @@ if [ -z "$LUAJIT" ]; then
 fi
 LUAJIT="$(realpath "$LUAJIT")"
 
+# C# depth buffer ("auto layering"): the game loads csharp/DepthRaster.dll
+# with Mono when it can. Rebuild it if Mono's C# compiler is here.
+CSC="$(command -v csc || true)"
+if [ -n "$CSC" ]; then
+  (cd "$GAME_DIR/csharp" && "$CSC" -nologo -unsafe -optimize+ -target:library -out:DepthRaster.dll DepthRaster.cs)
+fi
+if [ -f "$GAME_DIR/csharp/DepthRaster.dll" ]; then
+  echo "C# depth buffer: on (needs Mono on this Mac; without it the game draws the old way)"
+fi
+
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$LUAJIT" "$APP/Contents/MacOS/Lua3D Engine"

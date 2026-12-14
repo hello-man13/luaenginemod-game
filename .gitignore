@@ -7,3 +7,12 @@ Lua3D Engine.app/
 .DS_Store
 # temporary test copies
 zz_*.lua
+
+# not part of the game (kept on this Mac only)
+Lua/
+3d engine
+glb_check
+r.txt
+.claude/
+dist/luaenginemod-site/
+dist/luaenginemod-site.zip

@@ -378,7 +378,7 @@ function AmmoBlock:drawDropped(onlyMagazine)
           worldPoints[i]={m.x+x3,m.y+y3,m.z+z2}
           local sx,sy,d=self.project(m.x+x3,m.y+y3,m.z+z2)
           if not sx then visible=false break end
-          points[i]={sx,sy}
+          points[i]={sx,sy,d}
           depth=depth+d
         end
         if depth and visible then

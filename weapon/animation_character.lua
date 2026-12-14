@@ -2,6 +2,22 @@ return {
   walkRate = 8,
   legSwing = 32,
   armSwing = 20,
+  -- Running only (degrees): lift the arms out to the sides and turn them so
+  -- the bent forearms point outward (wide, like skipping), not across the chest.
+  runArmSpread = 20,
+  runArmTwist = 30,
+  -- Combine enemy: both hands on the pistol (degrees, solved so the hands meet
+  -- on the grip). aim = arms out at you (chase/attack); ready = gun held low
+  -- in front (patrol/search). aimTilt: how far the upper body bends to point
+  -- the gun up/down at you (1 = fully).
+  enemyPistol = {
+    aim = { right = { upper = { x = -68, y = -15, z = -72 }, forearm = { x = 0, y = 43, z = -28 } },
+      left = { upper = { x = 93, y = 19, z = -63 }, forearm = { x = 0, y = -65, z = -8 } } },
+    ready = { right = { upper = { x = 59, y = -32, z = -37 }, forearm = { x = 0, y = -54, z = -3 } },
+      left = { upper = { x = 32, y = 36, z = -27 }, forearm = { x = 0, y = -5, z = -58 } } },
+    aimTilt = 1,
+    spineSign = -1, -- which way the chest bends so the gun points up at you
+  },
   bodyArms = {
     position = {
       right = { x = 0, y = 0, z = 0 },
@@ -70,6 +86,11 @@ return {
       right = { upper = { x = 58, y = -43, z = -95 }, forearm = { x = -41, y = 12, z = 0 } },
       left = { upper = { x = -38, y = 27, z = 61 }, forearm = { x = 43, y = -119, z = 0 } },
     },
+    -- Fork and knife: knife in the right hand, fork in the left (mirrored).
+    forkknife = {
+      right = { upper = { x = 36, y = 100, z = -18 }, forearm = { x = 0, y = 0, z = -4 } },
+      left = { upper = { x = 36, y = -100, z = 18 }, forearm = { x = 0, y = 0, z = 4 } },
+    },
     -- Left arm while the bow has been fired (crossbow empty).
     crossbowEmpty = {
       left = { upper = { x = -46, y = 51, z = 80 }, forearm = { x = -14, y = 24, z = -12 } },
@@ -90,12 +111,43 @@ return {
       { at = 1, upper = { x = 48, y = 0, z = 12 }, forearm = { x = -42, y = 0, z = 0 } },
     },
   },
+  -- Left arm working the crossbow pump (R): from the hold on the pump, pull
+  -- it back toward you (elbow bends), push it forward again. at 0..1 of the
+  -- whole pump (pull + push in weapon/animation.lua crossbow.pump).
+  crossbowPump = {
+    { at = 0, upper = { x = -22, y = 51, z = 67 }, forearm = { x = -36, y = 24, z = 0 } },
+    { at = 0.53, upper = { x = -22, y = 51, z = 50 }, forearm = { x = -62, y = 24, z = 0 } },
+    { at = 1, upper = { x = -22, y = 51, z = 67 }, forearm = { x = -36, y = 24, z = 0 } },
+  },
   -- Left arm keyframes while retrieving and remounting the crossbow bow.
   crossbowReload = {
     -- hand on the bow in its pocket, then carrying it up, then back to the rail grip
     { at = 0, upper = { x = -32, y = 33, z = 64 }, forearm = { x = -24, y = 50, z = 0 } },
     { at = 0.5, upper = { x = -50, y = 67, z = 39 }, forearm = { x = -17, y = 15, z = 0 } },
     { at = 1, upper = { x = -22, y = 51, z = 67 }, forearm = { x = -36, y = 24, z = 0 } },
+  },
+  -- Eating with the fork and knife (each model follows its hand). Times match
+  -- the phases in weapon/animation.lua (forkknife: holdAt, cutStart, ...).
+  -- Right arm (knife): saws back and forth while the fork holds, then rests.
+  forkKnifeEat = {
+    { at = 0, upper = { x = 36, y = 100, z = -18 }, forearm = { x = 0, y = 0, z = -4 } },
+    { at = 0.14, upper = { x = 20, y = 100, z = -30 }, forearm = { x = 0, y = 0, z = -4 } },
+    { at = 0.2, upper = { x = 28, y = 85, z = -24 }, forearm = { x = 0, y = 0, z = -4 } },
+    { at = 0.26, upper = { x = 20, y = 100, z = -30 }, forearm = { x = 0, y = 0, z = -4 } },
+    { at = 0.32, upper = { x = 28, y = 85, z = -24 }, forearm = { x = 0, y = 0, z = -4 } },
+    { at = 0.4, upper = { x = 20, y = 100, z = -30 }, forearm = { x = 0, y = 0, z = -4 } },
+    { at = 0.48, upper = { x = 36, y = 100, z = -18 }, forearm = { x = 0, y = 0, z = -4 } },
+    { at = 1, upper = { x = 36, y = 100, z = -18 }, forearm = { x = 0, y = 0, z = -4 } },
+  },
+  -- Left arm (fork): pin the food, hold while cutting, bring the piece up to
+  -- the mouth, chew, back.
+  forkKnifeEatLeft = {
+    { at = 0, upper = { x = 36, y = -100, z = 18 }, forearm = { x = 0, y = 0, z = 4 } },
+    { at = 0.12, upper = { x = 20, y = -100, z = 30 }, forearm = { x = 0, y = 0, z = 4 } },
+    { at = 0.53, upper = { x = 20, y = -100, z = 30 }, forearm = { x = 0, y = 0, z = 4 } },
+    { at = 0.68, upper = { x = 76, y = -131, z = 15 }, forearm = { x = 3, y = -1, z = 27 } },
+    { at = 0.9, upper = { x = 76, y = -131, z = 15 }, forearm = { x = 3, y = -1, z = 27 } },
+    { at = 1, upper = { x = 36, y = -100, z = 18 }, forearm = { x = 0, y = 0, z = 4 } },
   },
   -- Right arm keyframes for a crowbar swing; at is normalized from 0 to 1.
   crowbarSwing = {
@@ -122,6 +174,8 @@ return {
         grip = { x = 0.1, y = -0.25, z = -0.25 } },
       crossbow = { length = 0.85, rotation = { x = 0, y = -90, z = 0 }, flipZ = false,
         grip = { x = 0, y = -0.12, z = -0.40 } },
+      forkknife = { length = 0.3, rotation = { x = 0, y = -140, z = 0 }, flipZ = true,
+        grip = { x = 0, y = -0.3, z = 0 } },
     },
     equip = {
       duration = 0.32,
@@ -140,6 +194,8 @@ return {
         right = { upper = { x = -41, y = 41, z = 28 }, forearm = { x = -41, y = 4, z = 82 } },
         left = { upper = { x = -44, y = -66, z = -59 }, forearm = { x = -28, y = -8, z = 0 } },
       },
+      forkknife = { right = { upper = { x = -28, y = 48, z = 44 }, forearm = { x = 0, y = 0, z = 17 } },
+        left = { upper = { x = -28, y = -48, z = -44 }, forearm = { x = 0, y = 0, z = -17 } } },
       crossbowEmpty = { left = { upper = { x = -59, y = -39, z = -72 }, forearm = { x = -12, y = -34, z = -5 } } },
     },
     pistolReload = {
@@ -156,15 +212,61 @@ return {
         { at = 1, upper = { x = 1, y = -10, z = -12 }, forearm = { x = 53, y = -16, z = -14 } },
       },
     },
+    crossbowPump = {
+      { at = 0, upper = { x = -44, y = -66, z = -59 }, forearm = { x = -28, y = -8, z = 0 } },
+      { at = 0.53, upper = { x = -44, y = -66, z = -42 }, forearm = { x = -54, y = -8, z = 0 } },
+      { at = 1, upper = { x = -44, y = -66, z = -59 }, forearm = { x = -28, y = -8, z = 0 } },
+    },
     crossbowReload = {
       { at = 0, upper = { x = -33, y = -47, z = -66 }, forearm = { x = -21, y = -24, z = 2 } },
       { at = 0.5, upper = { x = -80, y = -66, z = -39 }, forearm = { x = 6, y = 0, z = -3 } },
       { at = 1, upper = { x = -44, y = -66, z = -59 }, forearm = { x = -28, y = -8, z = 0 } },
     },
+    -- eating: left hand (fork) holds, right hand (knife) saws, then the fork
+    -- takes the piece to the mouth
+    forkKnifeEat = {
+      { at = 0, upper = { x = -28, y = 48, z = 44 }, forearm = { x = 0, y = 0, z = 17 } },
+      { at = 0.14, upper = { x = -45, y = 30, z = 20 }, forearm = { x = -20, y = 0, z = 10 } },
+      { at = 0.2, upper = { x = -40, y = 40, z = 30 }, forearm = { x = -35, y = 0, z = 10 } },
+      { at = 0.26, upper = { x = -45, y = 30, z = 20 }, forearm = { x = -20, y = 0, z = 10 } },
+      { at = 0.32, upper = { x = -40, y = 40, z = 30 }, forearm = { x = -35, y = 0, z = 10 } },
+      { at = 0.4, upper = { x = -45, y = 30, z = 20 }, forearm = { x = -20, y = 0, z = 10 } },
+      { at = 0.48, upper = { x = -28, y = 48, z = 44 }, forearm = { x = 0, y = 0, z = 17 } },
+      { at = 1, upper = { x = -28, y = 48, z = 44 }, forearm = { x = 0, y = 0, z = 17 } },
+    },
+    forkKnifeEatLeft = {
+      { at = 0, upper = { x = -28, y = -48, z = -44 }, forearm = { x = 0, y = 0, z = -17 } },
+      { at = 0.12, upper = { x = -45, y = -30, z = -20 }, forearm = { x = -20, y = 0, z = -10 } },
+      { at = 0.53, upper = { x = -45, y = -30, z = -20 }, forearm = { x = -20, y = 0, z = -10 } },
+      { at = 0.68, upper = { x = -40, y = -30, z = -30 }, forearm = { x = -110, y = 0, z = -10 } },
+      { at = 0.9, upper = { x = -40, y = -30, z = -30 }, forearm = { x = -110, y = 0, z = -10 } },
+      { at = 1, upper = { x = -28, y = -48, z = -44 }, forearm = { x = 0, y = 0, z = -17 } },
+    },
     crowbarSwing = {
       { at = 0, upper = { x = -47, y = 34, z = 18 }, forearm = { x = -25, y = 68, z = -9 } },
       { at = 0.5, upper = { x = 32, y = -27, z = 2 }, forearm = { x = -54, y = -43, z = 24 } },
       { at = 1, upper = { x = 59, y = -53, z = 16 }, forearm = { x = 3, y = 2, z = 22 } },
+    },
+  },
+  -- Sitting in the car / plane (degrees). Legs bent at the hip and knee,
+  -- both hands forward on the steering wheel (car) or the control stick
+  -- (plane). car: the starting grip; the game moves the hands round the rim
+  -- with the wheel. plane: arms stay still (the stick doesn't move).
+  sit = {
+    thigh = 82, knee = 88, lean = -6,
+    car = {
+      right = { upper = { x = -20, y = 20, z = 55 }, forearm = { x = 0, y = 0, z = 40 } },
+      left = { upper = { x = -20, y = -20, z = -55 }, forearm = { x = 0, y = 0, z = -40 } },
+    },
+    -- plane: right hand on the stick, left hand resting on the leg
+    plane = {
+      right = { upper = { x = -55, y = 30, z = 45 }, forearm = { x = 0, y = 0, z = 35 } },
+      left = { upper = { x = -50, y = -10, z = -35 }, forearm = { x = 0, y = 0, z = -40 } },
+    },
+    -- passenger seat (Lua 3D Engine Mod): both hands resting on the legs
+    passenger = {
+      right = { upper = { x = -50, y = 10, z = 35 }, forearm = { x = 0, y = 0, z = 40 } },
+      left = { upper = { x = -50, y = -10, z = -35 }, forearm = { x = 0, y = 0, z = -40 } },
     },
   },
 }

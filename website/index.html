@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en" data-look="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lua 3D Engine</title>
+<link rel="icon" href="lem-logo-512.png">
+<meta name="claude:search" content="The home page of Lua 3D Engine, a homemade first-person 3D game with four maps: a snow field, a night city, a volcano island and a frozen lake. Real screenshots show the weapons and the weapon picker, the sandbox spawn menu, the buggy, the biplane and multiplayer. A quiet game website in the game's own dark slate and snow colours, set in a serif with a plain sans, like an indie game's store page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion, but quiet: a small studio's store page, the game does the talking
+   IDEA   a store page made of the game's own screenshots, captioned like a devlog
+   PICTURE the night city, full width, straight from the game; every picture below is real too
+   COLOUR the game's start screen: slate #12181c with its teal-grey bar #1f2d33; snow #f3f5f8 bands; one orange from the weapon picker for the button
+   TYPE   the game's own line font (weapon/pause_ui.lua) for headings, names and keys; Source Serif 4 to read; Hanken Grotesk for the interface
+   LAYOUT nav; logo + title on slate; city full width; maps 2 x 2; text beside picture for weapons, sandbox, vehicles, multiplayer; keys table; download; footer */
+:root{color-scheme:light;--slate:#12181c;--bar:#1f2d33;--badge:#f3f5f8;--snow:#f3f5f8;--paper:#ffffff;--ink:#1b2126;--soft:#55606a;--line:#d9dee4;--key:#ffffff;--keyEdge:#c4cbd3;--field:#ffffff;--or:#e8761c;--orDark:#c45f0e}
+/* dark: chosen in Settings, or "same as my computer" when the computer (or Claude) is dark */
+:root[data-look=dark]{color-scheme:dark;--snow:#182126;--paper:#12181c;--ink:#e4e9eb;--soft:#9eabb2;--line:#2c3a41;--key:#1f2a30;--keyEdge:#3b4a52;--field:#0e1316}
+:root[data-look=auto][data-theme=dark]{color-scheme:dark;--snow:#182126;--paper:#12181c;--ink:#e4e9eb;--soft:#9eabb2;--line:#2c3a41;--key:#1f2a30;--keyEdge:#3b4a52;--field:#0e1316}
+@media(prefers-color-scheme:dark){:root[data-look=auto]:not([data-theme=light]){color-scheme:dark;--snow:#182126;--paper:#12181c;--ink:#e4e9eb;--soft:#9eabb2;--line:#2c3a41;--key:#1f2a30;--keyEdge:#3b4a52;--field:#0e1316}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.ui{font-family:"Hanken Grotesk",system-ui,sans-serif}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-weight:600;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+/* the game's font: each word is drawn as round-brush lines, like in the game */
+.lem{letter-spacing:0;line-height:1.3}
+.lem svg{display:inline-block;height:.82em;vertical-align:-.12em;overflow:visible}
+.lem svg:not(:last-child){margin-right:.48em} /* (a space is one letter wide, as in the game) */
+.lem path{fill:none;stroke:currentColor;stroke-width:.72;stroke-linecap:round;stroke-linejoin:round}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:14px}
+h3{font-size:21px;margin-bottom:4px}
+p{margin:0 0 12px;max-width:62ch}
+.shot{border-radius:6px;box-shadow:0 0 0 1px var(--line)}
+figure{margin:0}
+figcaption{font:14px/1.45 "Hanken Grotesk",system-ui,sans-serif;color:var(--soft);margin-top:8px}
+/* nav */
+nav{position:sticky;top:0;z-index:5;background:var(--bar);color:#e8ecee}
+nav .wrap{display:flex;align-items:center;gap:6px 22px;padding:10px max(5vw,16px);flex-wrap:wrap}
+.home{display:flex;flex:none;align-items:center;gap:10px;text-decoration:none;font-weight:600;margin-right:auto}
+.home img{width:30px;height:30px;border-radius:50%;background:var(--badge)}
+nav a.l{text-decoration:none;font-size:15px;color:#c3ccd1;padding:6px 0}
+nav a.l:hover,nav a.l:focus-visible{color:#fff}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:6px;background:var(--or);color:#fff;font:600 15px "Hanken Grotesk",system-ui,sans-serif;text-decoration:none}
+.btn:hover{background:var(--orDark)}
+.btn:focus-visible,nav a:focus-visible{outline:3px solid #ffb877;outline-offset:2px}
+/* top */
+.top{background:var(--slate);color:#eef1f2;padding-bottom:0}
+.title{display:flex;align-items:center;gap:clamp(16px,3vw,32px);margin-bottom:clamp(20px,3vw,32px)}
+.badge{flex:none;width:clamp(96px,13vw,150px);aspect-ratio:1;border-radius:50%;background:var(--badge)}
+.lemlogo{display:block;width:100%;height:100%}
+.title h1{font-size:clamp(40px,6vw,68px)}
+.title p{color:#b8c3c9;font-size:clamp(17px,1.6vw,19px);margin:10px 0 0}
+.hero{margin-inline:calc(-1*max(5vw,16px))}
+.hero img{width:100%;max-height:min(70vh,720px);object-fit:cover;object-position:50% 40%}
+.herocap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:12px 0 18px;font:14px "Hanken Grotesk",system-ui,sans-serif;color:#9aa7ae}
+/* maps */
+.maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px;margin-top:24px}
+.maps h3{margin-top:12px}
+.maps p{color:var(--soft);font-size:16px;margin:0}
+/* text beside a picture */
+.side{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px 48px;align-items:start}
+.side.flip{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
+.side.flip .txt{order:2}
+.alt{background:var(--snow)}
+table{border-collapse:collapse;width:100%;margin-top:16px;font:15px/1.4 "Hanken Grotesk",system-ui,sans-serif}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--soft);font-size:14px}
+td:first-child{width:3.2em;font-weight:600;white-space:nowrap}
+kbd{display:inline-block;min-width:2.2em;text-align:center;padding:1px 7px;border:1px solid var(--keyEdge);border-bottom-width:2px;border-radius:4px;background:var(--key);color:var(--ink);font:600 13px "Hanken Grotesk",system-ui,sans-serif;white-space:nowrap}
+.list{font-size:16px;color:var(--soft)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:22px}
+/* download */
+.dl{background:var(--slate);color:#eef1f2}
+.dl .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:center}
+.dl p{color:#b8c3c9}
+.note{font:15px "Hanken Grotesk",system-ui,sans-serif;color:#d9e0e3;border:1px solid #3a4a52;border-radius:6px;padding:14px 18px;max-width:30ch}
+[hidden]{display:none!important}
+/* settings */
+.gear{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid #3d4f58;border-radius:6px;background:transparent;color:#e8ecee;font:500 15px "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;flex:none}
+.gear:hover{background:#2a3b43}
+.gear:focus-visible,dialog button:focus-visible,dialog input:focus-visible,dialog summary:focus-visible{outline:3px solid #ffb877;outline-offset:2px}
+.gear .who{color:#ffb877}
+@media(max-width:900px){.gear .glabel{display:none}.gear{order:1}nav a.l{order:2}}
+dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100svh - 32px);overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+dialog::backdrop{background:rgba(8,12,14,.6)}
+.dhead{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:var(--bar);color:#eef1f2}
+.dhead h2{font-size:24px;margin:0}
+.dbody{padding:4px 20px 20px}
+.dbody h3{font-size:17px;margin:18px 0 10px}
+.x{width:40px;height:40px;border:0;border-radius:6px;background:transparent;color:#eef1f2;font:400 26px/1 system-ui;cursor:pointer}
+.x:hover{background:#2a3b43}
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:0;padding:0;margin:0}
+.looks label{display:flex;flex-direction:column;gap:6px;align-items:center;padding:10px 6px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px;text-align:center}
+.looks label:has(input:checked){border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+.looks input{position:absolute;opacity:0;pointer-events:none}
+.looks label:has(input:focus-visible){outline:3px solid #ffb877;outline-offset:2px}
+.sw{width:100%;height:34px;border-radius:5px;border:1px solid var(--line)}
+.sw.w{background:linear-gradient(#1f2d33 0 30%,#fff 30%)}
+.sw.d{background:linear-gradient(#1f2d33 0 30%,#12181c 30%)}
+.sw.a{background:linear-gradient(90deg,#fff 0 50%,#12181c 50%)}
+.f{display:grid;gap:4px;margin-bottom:10px;font-size:14px;color:var(--soft)}
+.f input{min-height:44px;padding:0 12px;border:1px solid var(--keyEdge);border-radius:6px;background:var(--field);color:var(--ink);font:16px "Hanken Grotesk",system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.b2{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--keyEdge);background:transparent;color:var(--ink);font:600 15px "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
+.b2.main{background:var(--or);border-color:var(--or);color:#fff}
+.b2.main:hover{background:var(--orDark)}
+.b2:disabled{opacity:.6;cursor:wait}
+.msg{min-height:1.5em;margin:10px 0 0;font-size:14px;color:var(--soft)}
+.msg.bad{color:#d1452f}
+.hint{font-size:14px;color:var(--soft);margin:0 0 12px}
+/* account */
+.hint0{font-size:13px;color:var(--soft)}
+.me{display:flex;gap:14px;align-items:center;margin:4px 0 6px}
+.me strong{font-size:20px}
+.av{flex:none;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;padding:3px;background:var(--line)}
+.av.big{width:76px;height:76px;padding:4px}
+.av>*{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#1f2d33;color:#fff;font:700 15px "Hanken Grotesk",system-ui,sans-serif}
+.av.big>*{font-size:28px}
+.av.f-none{background:var(--line)}
+.av.f-orange{background:#e8761c}
+.av.f-snow{background:linear-gradient(135deg,#ffffff,#9cc3e6 55%,#e9f2fa)}
+.av.f-lava{background:conic-gradient(#ff5a1f,#ffb12b,#9e1c0a,#ff5a1f,#ffb12b,#9e1c0a,#ff5a1f)}
+.av.f-night{background:conic-gradient(#1f2d33,#5a6cff,#1f2d33,#ffd27a,#1f2d33)}
+.av.f-gold{background:linear-gradient(135deg,#fff1a8,#d29a12 45%,#ffe27a 60%,#a26f00)}
+.sect{border-top:1px solid var(--line);padding:2px 0}
+.sect summary{cursor:pointer;padding:12px 0;font-weight:600;list-style-position:outside}
+.sect[open]{padding-bottom:12px}
+.danger summary{color:#d1452f}
+.b2.bad{border-color:#d1452f;color:#d1452f}
+.b2.bad[type=submit]{background:#d1452f;color:#fff}
+.sure{background:rgba(209,69,47,.1);border-left:3px solid #d1452f;padding:8px 12px;border-radius:4px}
+.frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:0;padding:0;margin:0}
+.frames label{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px}
+.frames label:has(input:checked){border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+.frames input{position:absolute;opacity:0;pointer-events:none}
+.frames label:has(input:focus-visible){outline:3px solid #ffb877;outline-offset:2px}
+.pedit canvas{display:block;width:min(256px,100%);aspect-ratio:1;margin:4px auto 12px;border-radius:8px;cursor:grab;touch-action:none}
+.pedit canvas:active{cursor:grabbing}
+.pedit canvas:focus-visible{outline:3px solid #ffb877;outline-offset:2px}
+.pedit input[type=range]{min-height:0;padding:0;accent-color:var(--or)}
+.gear .dot{width:9px;height:9px;border-radius:50%;background:#ff8a2a}
+/* chat */
+.chatdlg{width:min(960px,calc(100vw - 24px));height:min(680px,calc(100svh - 24px));max-height:none;overflow:hidden}
+.chatdlg[open]{display:flex;flex-direction:column}
+.cwrap{flex:1;display:grid;grid-template-columns:300px 1fr;min-height:0}
+.cside{border-right:1px solid var(--line);padding:12px 16px;overflow:auto}
+.cside h3{font-size:15px;margin:14px 0 6px}
+.row1{display:flex;gap:6px}.row1 input{flex:1;min-width:0}
+.clist{list-style:none;margin:0;padding:0}
+.clist button{display:flex;gap:10px;align-items:center;width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:15px "Hanken Grotesk",system-ui,sans-serif;text-align:left;cursor:pointer}
+.clist button:hover,.clist button[aria-current=true]{background:var(--snow)}
+.clist .t{display:flex;flex-direction:column;min-width:0;flex:1}
+.clist .t span{font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clist .new{width:9px;height:9px;border-radius:50%;background:var(--or);flex:none}
+.req{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.req .n{flex:1 1 150px;font-weight:600}
+.req .b2{min-height:36px;padding:0 10px}
+.pick{border:0;padding:0;margin:0 0 6px}.pick legend{font-size:14px;color:var(--soft);margin-bottom:4px}
+.pick label{display:flex;gap:8px;align-items:center;padding:4px 0}
+.empty{color:var(--soft);font-size:14px;margin:4px 0}
+.cmain{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ctop{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.ctt{display:flex;flex-direction:column;flex:1;min-width:0}
+.ctt span,.ctt strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{display:none}
+.msgs{flex:1;overflow:auto;list-style:none;margin:0;padding:16px;display:flex;flex-direction:column;gap:6px}
+.msgs li{max-width:75%;align-self:flex-start;background:var(--snow);border-radius:12px 12px 12px 4px;padding:7px 12px;overflow-wrap:anywhere}
+.msgs li.mine{align-self:flex-end;background:var(--or);color:#fff;border-radius:12px 12px 4px 12px}
+.msgs .who{display:block;font-size:12px;font-weight:700;color:var(--soft)}
+.msgs button.who{padding:0;border:0;background:none;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+.stats div{border:1px solid var(--line);border-radius:8px;padding:10px 6px;text-align:center}
+.stats dt{font-size:13px;color:var(--soft)}
+.stats dd{margin:2px 0 0;font:700 21px "Hanken Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.msgs .tm{display:block;font-size:11px;opacity:.7;text-align:right}
+.msgs .rep{display:inline-block;margin-top:2px;padding:2px 0;min-height:24px;border:0;background:none;color:var(--soft);font:12px "Hanken Grotesk",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+.msgs .rep:hover{color:#d1452f}
+.ctop .b2{min-height:36px;padding:0 10px}
+.blk{list-style:none;margin:0;padding:0}.blk li{display:flex;align-items:center;gap:8px;padding:4px 0}.blk li span{flex:1;font-weight:600}
+.blk .b2{min-height:32px;padding:0 10px}
+.reasons{border:0;padding:0;margin:0 0 10px}.reasons label{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:15px}
+.quote{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--line);color:var(--soft);font-size:14px;overflow-wrap:anywhere;max-height:90px;overflow:auto}
+.modl,.warnl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.modl li,.warnl li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
+.modl .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.modl .top strong{flex:1}
+.modl .ai{color:var(--soft);margin:4px 0}
+.modl .res{font-weight:700}.modl .res.bad{color:#d1452f}.modl .res.ok{color:#2e8b57}
+.modl .q{margin:6px 0;padding:6px 10px;border-left:3px solid var(--line)}
+.modl img{width:56px;height:56px;border-radius:50%;object-fit:cover}
+.modl .b2{min-height:32px;padding:0 10px}
+.hh{font-size:15px;margin:18px 0 4px}
+#modFilter{flex:1;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--keyEdge);border-radius:6px;background:var(--field);color:var(--ink);font:15px "Hanken Grotesk",system-ui,sans-serif}
+.modl .fr{color:#d1452f;font-weight:700}
+.warnl .q{display:block;color:var(--soft);margin-top:2px}
+.send{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.send input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--keyEdge);border-radius:6px;background:var(--field);color:var(--ink);font:16px "Hanken Grotesk",system-ui,sans-serif}
+@media(max-width:700px){
+  .cwrap{grid-template-columns:1fr}
+  .cside{border-right:0}
+  .cwrap.inchat .cside{display:none}
+  .cwrap:not(.inchat) .cmain{display:none}
+  .back{display:inline-block}
+  .ctop{flex-wrap:wrap}
+  .ctt{flex:1 1 150px}
+}
+footer{background:var(--bar);color:#a9b5bb;font:14px "Hanken Grotesk",system-ui,sans-serif}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+@media(max-width:760px){.side,.side.flip,.dl .wrap{grid-template-columns:minmax(0,1fr)}.side.flip .txt{order:0}nav .wrap{flex-wrap:nowrap;overflow-x:auto}nav a.l{flex:none}.home{white-space:nowrap}}
+@media(max-width:560px){.maps,.pair{grid-template-columns:minmax(0,1fr)}.title{align-items:flex-start}}
+</style>
+</head>
+<body>
+<nav class="ui"><div class="wrap">
+  <a class="home" href="#top"><img src="lem-logo-512.png" alt="" width="30" height="30"><span data-lem>Lua 3D Engine</span></a>
+  <a class="l" href="#maps">Maps</a>
+  <a class="l" href="#weapons">Weapons</a>
+  <a class="l" href="#sandbox">Sandbox</a>
+  <a class="l" href="#vehicles">Vehicles</a>
+  <a class="l" href="#multiplayer">Multiplayer</a>
+  <a class="l" href="#download">Download</a>
+  <button class="gear" id="openChat" type="button" aria-haspopup="dialog" aria-label="Chat" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <span class="glabel">Chat</span><span class="dot" id="chatDot" hidden></span>
+  </button>
+  <button class="gear" id="openSettings" type="button" aria-haspopup="dialog" aria-label="Settings">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="3.4 2.5"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    <span class="glabel">Settings</span><span class="who" id="whoTag" hidden></span>
+  </button>
+</div></nav>
+
+<dialog id="chat" class="chatdlg" aria-labelledby="chatTitle">
+  <div class="dhead"><h2 id="chatTitle">Chat</h2><button class="x" type="button" id="closeChat" aria-label="Close chat">&times;</button></div>
+  <div class="cwrap">
+    <aside class="cside" id="cside">
+      <form id="addFriend" class="addf"><label class="f">Add a friend by username<span class="row1"><input id="friendName" maxlength="16" spellcheck="false" autocapitalize="off" autocomplete="off" required><button class="b2 main" type="submit">Add</button></span></label></form>
+      <p class="msg" id="friendMsg" role="status"></p>
+      <div id="requests"></div>
+      <h3>Chats</h3>
+      <ul class="clist" id="chatList"></ul>
+      <h3>Friends</h3>
+      <ul class="clist" id="friendList"></ul>
+      <details class="sect"><summary>New team chat</summary>
+        <form id="teamForm"><label class="f">Team name<input id="teamName" maxlength="30" required></label>
+        <fieldset class="pick" id="teamPick"><legend>Friends in the team</legend></fieldset>
+        <div class="row"><button class="b2 main" type="submit">Make team</button></div></form>
+        <p class="msg" id="teamMsg" role="status"></p>
+      </details>
+      <details class="sect"><summary>Blocked players</summary>
+        <p class="hint">Blocked players can't add you, can't write to you, and you don't see their messages in teams.</p>
+        <form id="blockForm" class="addf"><label class="f">Block by username<span class="row1"><input id="blockName" maxlength="16" spellcheck="false" autocapitalize="off" autocomplete="off" required><button class="b2 bad" type="submit">Block</button></span></label></form>
+        <p class="msg" id="blockMsg" role="status"></p>
+        <ul class="blk" id="blockedList"></ul>
+      </details>
+    </aside>
+    <section class="cmain" id="cmain">
+      <div class="ctop"><button class="b2 back" type="button" id="chatBack" aria-label="Back to chats">&larr;</button><span class="av" id="chatAv"></span><div class="ctt"><strong id="chatName">Pick a chat</strong><span id="chatWho" class="hint0"></span></div><button class="b2" type="button" id="profilePlayer" hidden>Profile</button><button class="b2" type="button" id="reportPlayer" hidden>Report</button><button class="b2 bad" type="button" id="blockPlayer" hidden>Block</button><button class="b2" type="button" id="leaveTeam" hidden>Leave team</button></div>
+      <ol class="msgs" id="msgs" aria-live="polite"></ol>
+      <form class="send" id="sendForm" hidden><input id="sendText" maxlength="500" autocomplete="off" placeholder="Write a message" aria-label="Message"><button class="b2 main" type="submit">Send</button></form>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="warnDlg" aria-labelledby="warnTitle">
+  <div class="dhead"><h2 id="warnTitle">Warning</h2></div>
+  <div class="dbody">
+    <p id="warnText"></p>
+    <ul class="warnl" id="warnList"></ul>
+    <p class="hint">Be kind in chat. Players get 3 warnings. Breaking the rules a 4th time bans the account forever, in the game too.</p>
+    <div class="row"><button class="b2 main" type="button" id="warnOk">I understand</button></div>
+  </div>
+</dialog>
+
+<dialog id="reportDlg" aria-labelledby="repTitle">
+  <div class="dhead"><h2 id="repTitle">Report</h2><button class="x" type="button" id="closeReport" aria-label="Close">&times;</button></div>
+  <form class="dbody" id="reportForm">
+    <p class="hint" id="repWhat"></p>
+    <blockquote class="quote" id="repQuote" hidden></blockquote>
+    <fieldset class="reasons"><legend class="hint0">What is wrong?</legend>
+      <label><input type="radio" name="reason" value="bad words" required> Bad words</label>
+      <label><input type="radio" name="reason" value="bullying"> Bullying or being mean</label>
+      <label><input type="radio" name="reason" value="spam"> Spam</label>
+      <label id="repPicRow"><input type="radio" name="reason" value="bad picture"> Bad profile picture or name</label>
+      <label><input type="radio" name="reason" value="other"> Something else</label>
+    </fieldset>
+    <div class="reasons"><label><input type="checkbox" id="repBlock" checked> Also block this player</label></div>
+    <p class="hint">Only the game's owner sees reports. The player is not told who reported them.</p>
+    <div class="row"><button class="b2 bad" type="submit">Send report</button><button class="b2" type="button" id="cancelReport">Cancel</button></div>
+    <p class="msg" id="repMsg" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="profileDlg" aria-labelledby="profTitle">
+  <div class="dhead"><h2 id="profTitle">Profile</h2><button class="x" type="button" id="closeProfile" aria-label="Close">&times;</button></div>
+  <div class="dbody">
+    <div class="me"><span class="av big" id="profAv"></span><div><strong id="profName"></strong><br><span class="hint0" id="profSub"></span></div></div>
+    <dl class="stats">
+      <div><dt>Kills</dt><dd id="pKills">-</dd></div>
+      <div><dt>Deaths</dt><dd id="pDeaths">-</dd></div>
+      <div><dt>K/D</dt><dd id="pKd">-</dd></div>
+      <div><dt>Play time</dt><dd id="pTime">-</dd></div>
+      <div><dt>Friends</dt><dd id="pFriends">-</dd></div>
+    </dl>
+    <p class="hint">Kills, deaths and play time are counted in the game while you are signed in.</p>
+    <h3>Achievements</h3>
+    <p class="hint">Coming in a later update.</p>
+    <p class="msg" id="profMsg" role="status"></p>
+  </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="dhead"><h2 id="setTitle">Settings</h2><button class="x" type="button" id="closeSettings" aria-label="Close settings">&times;</button></div>
+  <div class="dbody">
+    <h3>Theme</h3>
+    <fieldset class="looks" aria-label="Theme">
+      <label><span class="sw w"></span><input type="radio" name="look" value="light" id="lookLight">White</label>
+      <label><span class="sw d"></span><input type="radio" name="look" value="dark" id="lookDark">Dark</label>
+      <label><span class="sw a"></span><input type="radio" name="look" value="auto" id="lookAuto">Same as my computer</label>
+    </fieldset>
+
+    <h3>Lua 3D Engine account</h3>
+    <div id="signedOut">
+      <p class="hint">Use the same account as in the game. You can also make a new one here and use it in the game.</p>
+      <form id="acctForm" autocomplete="on">
+        <label class="f">Username<input id="acctUser" name="username" autocomplete="username" maxlength="16" spellcheck="false" autocapitalize="off" required></label>
+        <label class="f">Password<input id="acctPass" name="password" type="password" autocomplete="current-password" required></label>
+        <div class="row">
+          <button class="b2 main" type="submit" id="signInBtn">Sign in</button>
+          <button class="b2" type="button" id="signUpBtn">Create account</button>
+        </div>
+      </form>
+    </div>
+    <div id="signedIn" hidden>
+      <div class="me"><span class="av big" id="meAv"></span><div><strong id="acctName"></strong><br><span class="hint0">Lua 3D Engine account</span></div></div>
+      <div class="row"><button class="b2" type="button" id="meProfile">My profile</button></div>
+      <p class="msg" id="acctMsg" role="status"></p>
+
+      <details class="sect"><summary>Profile picture</summary>
+        <p class="hint">Pick a picture from your computer. Before it is used, an AI on your computer checks that it is OK; pictures that fail never leave your computer.</p>
+        <input type="file" id="picFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        <div class="row" id="picButtons"><button class="b2 main" type="button" id="picPick">Choose picture</button><button class="b2" type="button" id="picRemove">Remove picture</button></div>
+        <div id="picEdit" class="pedit" hidden>
+          <canvas id="picCanvas" width="256" height="256" tabindex="0" aria-label="Picture position. Drag, or use the arrow keys, to move it. Plus and minus resize it."></canvas>
+          <label class="f">Size<input type="range" id="picZoom" min="1" max="4" step="0.01" value="1"></label>
+          <label class="f">Turn<input type="range" id="picTurn" min="-180" max="180" step="1" value="0"></label>
+          <div class="row">
+            <button class="b2" type="button" id="picLeft" aria-label="Turn left 90 degrees">&#8634; 90&deg;</button>
+            <button class="b2" type="button" id="picRight" aria-label="Turn right 90 degrees">&#8635; 90&deg;</button>
+            <button class="b2" type="button" id="picReset">Reset</button>
+          </div>
+          <div class="row"><button class="b2 main" type="button" id="picSave">Check and save</button><button class="b2" type="button" id="picCancel">Cancel</button></div>
+        </div>
+        <p class="msg" id="picMsg" role="status"></p>
+      </details>
+
+      <details class="sect"><summary>Background frame</summary>
+        <fieldset class="frames" aria-label="Background frame" id="frames"></fieldset>
+      </details>
+
+      <details class="sect"><summary>Rename</summary>
+        <form id="renameForm"><label class="f">New username<input id="newName" maxlength="16" spellcheck="false" autocapitalize="off" autocomplete="off" required></label>
+        <p class="hint">3 to 16 letters, numbers or _. You sign in with the new name, in the game too.</p>
+        <div class="row"><button class="b2 main" type="submit">Rename</button></div></form>
+        <p class="msg" id="renameMsg" role="status"></p>
+      </details>
+
+      <details class="sect"><summary>Change password</summary>
+        <form id="passForm">
+          <input type="text" name="username" autocomplete="username" id="passUserHidden" hidden>
+          <label class="f">Current password<input id="oldPass" type="password" autocomplete="current-password" required></label>
+          <label class="f">New password<input id="newPass" type="password" autocomplete="new-password" minlength="6" required></label>
+          <label class="f">New password again<input id="newPass2" type="password" autocomplete="new-password" minlength="6" required></label>
+          <div class="row"><button class="b2 main" type="submit">Change password</button></div></form>
+        <p class="msg" id="passMsg" role="status"></p>
+      </details>
+
+      <details class="sect danger"><summary>Delete account</summary>
+        <p class="hint">Deletes your account, picture, friends and messages. You can't use it in the game any more. This can't be undone.</p>
+        <div class="row"><button class="b2 bad" type="button" id="delStart">Delete my account...</button></div>
+        <form id="delForm" hidden>
+          <p class="sure"><strong>Are you sure?</strong> Type your password to delete <strong id="delName"></strong> forever.</p>
+          <label class="f">Password<input id="delPass" type="password" autocomplete="current-password" required></label>
+          <div class="row"><button class="b2 bad" type="submit">Yes, delete forever</button><button class="b2" type="button" id="delCancel">Cancel</button></div>
+        </form>
+        <p class="msg" id="delMsg" role="status"></p>
+      </details>
+
+      <details class="sect" id="modSect" hidden><summary>Reports (owner)</summary>
+        <p class="hint">An AI on this computer reads each report. Any result over 40% gives a warning; 40% or less is a false report. The 4th warning bans the account forever. Reports with no message to read wait for you to decide.</p>
+        <div class="reasons"><label><input type="checkbox" id="modAuto" checked> Check new reports by itself while this page is open</label></div>
+        <div class="row"><button class="b2 main" type="button" id="modRun">Check reports now</button></div>
+        <p class="msg" id="modMsg" role="status"></p>
+        <ul class="modl" id="modList"></ul>
+        <h4 class="hh">History - check every decision</h4>
+        <p class="hint">A false report changes nothing for the player who sent it. It is only marked here so you can read it. If the AI was wrong, change the decision.</p>
+        <div class="row1"><select id="modFilter" aria-label="Which decisions"><option value="all">All decisions</option><option value="warnings">Warnings only</option><option value="false">False reports only</option></select><button class="b2" type="button" id="modHist">Show</button></div>
+        <p class="msg" id="modHistMsg" role="status"></p>
+        <ul class="modl" id="modHistList"></ul>
+      </details>
+      <div class="row" style="margin-top:16px"><button class="b2" type="button" id="signOutBtn">Sign out</button></div>
+    </div>
+    <p class="msg" id="acctMsgOut" role="status"></p>
+  </div>
+</dialog>
+
+<header class="top band" id="top"><div class="wrap">
+  <div class="title">
+    <div class="badge"><svg class="lemlogo" xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 592 592" role="img" aria-label="The Lem logo: a blue 3D cube with a small cube rolling round it">
+  <!-- Lem (Lua Engine Mod) logo, animated. Plain colours and paths only (no url(#...) links),
+       so it draws the same inside any page. The frame leaves room round the ring
+       so the tumbling small cube is never cut off. -->
+
+  <!-- the orbit -->
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#808080" stroke-width="7" stroke-dasharray="27 15"/>
+
+  <g transform="translate(9 9)">
+    <!-- the big cube: front 230 x 230, depth 64 to the back-left, outside corners rounded -->
+    <path d="M164.00,164.00 L105.00,105.00 Q110.00,100.00 120.00,100.00 L310.00,100.00 Q330.00,100.00 344.14,114.14 L379.86,149.86 Q386.32,156.32 389.83,164.00 L164.00,164.00 Z" fill="#4545cc"/>
+    <path d="M164.00,164.00 L164.00,389.83 Q156.32,386.32 149.86,379.86 L114.14,344.14 Q100.00,330.00 100.00,310.00 L100.00,120.00 Q100.00,110.00 105.00,105.00 L164.00,164.00 Z" fill="#00005c"/>
+    <path d="M164.00,164.00 L389.83,164.00 Q394.00,173.14 394.00,184.00 L394.00,374.00 Q394.00,394.00 374.00,394.00 L184.00,394.00 Q173.14,394.00 164.00,389.83 L164.00,164.00 Z" fill="#05058f"/>
+    <!-- the three edges that meet at the near corner catch the light -->
+    <path d="M164,164 L105.00,105.00 M164,164 L389.83,164.00 M164,164 L164.00,389.83" fill="none" stroke="#8a8af0" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+
+    <!-- the white circle stays a circle -->
+    <circle cx="342" cy="214" r="34" fill="#ffffff"/>
+
+    <!-- the name -->
+    <text x="279" y="352" text-anchor="middle" fill="#ffffff"
+          font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="104" font-weight="400"
+          letter-spacing="-2">Lem</text>
+  </g>
+
+  <!-- the small cube: a real 3D cube that travels round the orbit, rolling and spinning.
+       The light stays at the top left, so its faces brighten and darken as it turns. -->
+  <g id="moon" stroke-linejoin="round" stroke-width="7"></g>
+  <script><![CDATA[
+  (function () {
+    var NS = "http://www.w3.org/2000/svg";
+    var moon = document.getElementById("moon");
+    var CX = 256, CY = 256, R = 236, H = 29;          // orbit centre and radius, half the cube's edge
+    var START = Math.atan2(-196, 136);                 // where the small cube sat in the still logo
+    var ORBIT = 14;                                    // seconds for one trip round
+    // screen axes: x right, y down, z into the screen. Light comes from the top left, a little in front.
+    var L = norm([-0.55, -0.75, -0.6]);
+    var V = [];
+    for (var i = 0; i < 8; i++) V.push([i & 1 ? H : -H, i & 2 ? H : -H, i & 4 ? H : -H]);
+    var F = [[0,1,3,2,[0,0,-1]],[4,6,7,5,[0,0,1]],[0,2,6,4,[-1,0,0]],
+             [1,5,7,3,[1,0,0]],[0,4,5,1,[0,-1,0]],[2,3,7,6,[0,1,0]]];
+    var polys = F.map(function () { var p = document.createElementNS(NS, "polygon"); moon.appendChild(p); return p; });
+    var dark = [0, 0, 76], light = [96, 96, 224];
+
+    function norm(v) { var l = Math.hypot(v[0], v[1], v[2]); return [v[0]/l, v[1]/l, v[2]/l]; }
+    function rot(v, ax, ay, az) {
+      var x = v[0], y = v[1], z = v[2], c, s, t;
+      c = Math.cos(ax); s = Math.sin(ax); t = y*c - z*s; z = y*s + z*c; y = t;   // tumble
+      c = Math.cos(ay); s = Math.sin(ay); t = x*c + z*s; z = -x*s + z*c; x = t;  // spin
+      c = Math.cos(az); s = Math.sin(az); t = x*c - y*s; y = x*s + y*c; x = t;   // roll along the ring
+      return [x, y, z];
+    }
+
+    var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var t0 = null;
+    function frame(now) {
+      if (t0 === null) t0 = now;
+      var t = still ? 0 : (now - t0) / 1000;
+      var a = START + t * 2 * Math.PI / ORBIT;         // clockwise on screen
+      var px = CX + R * Math.cos(a), py = CY + R * Math.sin(a);
+      var roll = a * R / H * 0.5;                       // turns as if rolling along the ring
+      var ax = 0.45 + t * 0.9, ay = 0.6 + t * 1.3;
+      var P = V.map(function (v) { return rot(v, ax, ay, roll); });
+      var order = [];
+      F.forEach(function (f, i) {
+        var n = rot(f[4], ax, ay, roll);
+        if (n[2] >= 0) { polys[i].setAttribute("visibility", "hidden"); return; }
+        var d = Math.max(0, n[0]*L[0] + n[1]*L[1] + n[2]*L[2]);
+        var k = 0.15 + 0.85 * d;
+        var col = "rgb(" + [0,1,2].map(function (j) { return Math.round(dark[j] + (light[j]-dark[j]) * k); }) + ")";
+        var pts = f.slice(0, 4).map(function (j) { return (px + P[j][0]).toFixed(1) + "," + (py + P[j][1]).toFixed(1); }).join(" ");
+        var depth = (P[f[0]][2] + P[f[1]][2] + P[f[2]][2] + P[f[3]][2]) / 4;
+        polys[i].setAttribute("points", pts);
+        polys[i].setAttribute("fill", col);
+        polys[i].setAttribute("stroke", col);
+        polys[i].setAttribute("visibility", "visible");
+        order.push([depth, polys[i]]);
+      });
+      order.sort(function (p, q) { return q[0] - p[0]; }).forEach(function (o) { moon.appendChild(o[1]); });
+      if (!still) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+  ]]></script>
+</svg></div>
+    <div>
+      <h1>Lua 3D Engine</h1>
+      <p>A first-person game I am building from scratch in Lua. Four maps, eleven weapons, a buggy, a biplane and a sandbox for building your own machines.</p>
+    </div>
+  </div>
+  <figure class="hero">
+    <img src="city.jpg" alt="Night city: lit office towers, a street lamp, and a soldier standing in the road" width="1280" height="720">
+  </figure>
+  <div class="herocap"><span>Night city, in game. Every picture on this page is a real screenshot.</span><span>Mac and Windows</span></div>
+</div></header>
+
+<section class="band" id="maps"><div class="wrap">
+  <h2>Four maps</h2>
+  <p>You pick the map from the pause menu. Each one has its own sky, light and hazards.</p>
+  <div class="maps">
+    <figure><img class="shot" src="snow.jpg" alt="Snow field with falling snow, crates, a wall of coloured cubes and the buggy" width="1280" height="720" loading="lazy"><h3>Snow field</h3><p>The first map. Snow falls all the time, and boots and tyres leave tracks in it.</p></figure>
+    <figure><img class="shot" src="city.jpg" alt="Night city streets with lit windows" width="1280" height="720" loading="lazy"><h3>Night city</h3><p>Office towers with lit windows, street lamps, neon and traffic lights that change.</p></figure>
+    <figure><img class="shot" src="volcano.jpg" alt="Volcano with a river of lava down its side" width="1280" height="720" loading="lazy"><h3>Volcano island</h3><p>The volcano smokes, lava runs down its sides, and lava bombs fall around you.</p></figure>
+    <figure><img class="shot" src="lake.jpg" alt="Frozen lake with pine trees and a red fishing hut" width="1280" height="720" loading="lazy"><h3>Frozen lake</h3><p>Slippery ice, open water, pine trees and a fishing hut with a smoking chimney.</p></figure>
+  </div>
+</div></section>
+
+<section class="band alt" id="weapons"><div class="wrap side">
+  <div class="txt">
+    <h2>Eleven weapons in seven slots</h2>
+    <p>Press a number to open that slot, and press it again to go down the list. Click or press Enter to take a weapon out; right click closes the picker.</p>
+    <p>The slot you are holding turns into a wide orange box with a picture of your weapon. The one you used before it turns grey, so you can swap back quickly.</p>
+    <table>
+      <thead><tr><th>Key</th><th>Weapons</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Crowbar, fork and knife, spike shield</td></tr>
+        <tr><td>2</td><td>Pistol, paint gun</td></tr>
+        <tr><td>3</td><td>Crossbow</td></tr>
+        <tr><td>4</td><td>Portal gun</td></tr>
+        <tr><td>5</td><td>Flamethrower</td></tr>
+        <tr><td>6</td><td>Rocket launcher</td></tr>
+        <tr><td>7</td><td>Physgun, toolgun</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure><img class="shot" src="picker.jpg" alt="The weapon picker open along the top of the screen, slot 2 showing the pistol and the paint gun" width="1280" height="720" loading="lazy"><figcaption>Slot 2 open, with the crowbar in hand.</figcaption></figure>
+</div></section>
+
+<section class="band" id="sandbox"><div class="wrap side flip">
+  <div class="txt">
+    <h2>A sandbox for building</h2>
+    <p>Press Q for the spawn menu and click a prop to drop it where you are looking. Carry things with the physgun (hold E to turn them), and join them with the toolgun.</p>
+    <p class="list">Props: small box, crate, plank, metal slab, pillar, wall, explosive barrel, balloon, conveyor belt, hovercraft, tank, button, driver seat and passenger seat.</p>
+    <p class="list">Toolgun modes: weld, wire, remove, wheel, propeller, thruster, string, balloon, hinge, motor, light and size. A see-through ghost shows where the part will go, and G snaps it to a grid.</p>
+  </div>
+  <figure><img class="shot" src="menu.jpg" alt="The spawn menu: a grid of props on the left, the physgun, toolgun and toolgun modes on the right" width="1280" height="720" loading="lazy"><figcaption>The spawn menu.</figcaption></figure>
+</div></section>
+
+<section class="band alt" id="vehicles"><div class="wrap">
+  <h2>Drive and fly</h2>
+  <p>Walk up to a vehicle and press E to get in.</p>
+  <div class="pair">
+    <figure><img class="shot" src="plane.jpg" alt="A red biplane parked on the snow" width="1280" height="720" loading="lazy"><h3>Biplane</h3><p class="list">Take off, climb, bank and land. The cockpit shows speed, height, power and fuel, and there is a parachute if it goes wrong.</p></figure>
+    <figure><img class="shot" src="snow.jpg" alt="The roll-cage buggy parked on the right of the snow field" width="1280" height="720" loading="lazy"><h3>Buggy</h3><p class="list">A roll-cage buggy with gears, fuel, engine smoke and suspension. Crash it hard enough and it breaks apart.</p></figure>
+  </div>
+</div></section>
+
+<section class="band" id="multiplayer"><div class="wrap side">
+  <div class="txt">
+    <h2>Play with friends</h2>
+    <p>Choose Multiplayer on the start screen to host a game or join one from the server list. Everyone shares the host's world, including the buggy, the plane and every prop, and there is a text chat.</p>
+    <p>If the host leaves, another player takes over and the game keeps going. Single player works offline.</p>
+    <h3 style="margin-top:28px">Main keys</h3>
+    <table>
+      <tbody>
+        <tr><td><kbd data-lem>WASD</kbd></td><td>Walk, drive and steer</td></tr>
+        <tr><td><kbd data-lem>1-7</kbd></td><td>Weapon picker</td></tr>
+        <tr><td><kbd data-lem>Q</kbd></td><td>Spawn menu</td></tr>
+        <tr><td><kbd data-lem>E</kbd></td><td>Use, get in and out, press buttons</td></tr>
+        <tr><td><kbd data-lem>Z</kbd></td><td>Undo the last prop</td></tr>
+        <tr><td><kbd data-lem>Esc</kbd></td><td>Pause menu, maps and settings</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure><img class="shot" src="title.jpg" alt="The start screen with Singleplayer and Multiplayer buttons and game options" width="1280" height="720" loading="lazy"><figcaption>The start screen, with options for portals, parachute, fuel and more.</figcaption></figure>
+</div></section>
+
+<section class="band dl" id="download"><div class="wrap">
+  <div>
+    <h2>Download</h2>
+    <p>Lua 3D Engine runs on Mac and Windows and is free.</p>
+  </div>
+  <p class="note">There is no public download yet. This page will link to it once it is ready.</p>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <span>Lua 3D Engine</span>
+  <span>Made with LuaJIT, SDL2 and C#</span>
+</div></footer>
+<script>
+{
+  // ---------- settings: theme ----------
+  const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
+    set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+  const root=document.documentElement;
+  const setLook=v=>{
+    if(!["light","dark","auto"].includes(v))v="auto";
+    root.dataset.look=v;
+    const r=document.querySelector('input[name=look][value="'+v+'"]');
+    if(r)r.checked=true;
+  };
+  setLook(store.get("lem.look"));
+  document.querySelectorAll("input[name=look]").forEach(r=>r.addEventListener("change",()=>{setLook(r.value);store.set("lem.look",r.value)}));
+
+  const dlg=document.getElementById("settings");
+  document.getElementById("openSettings").addEventListener("click",()=>dlg.showModal());
+  document.getElementById("closeSettings").addEventListener("click",()=>dlg.close());
+  dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
+
+}
+</script>
+<script src="account.js"></script>
+<script>
+{
+  // The game's smooth font (weapon/pause_ui.lua): every letter is lines on a
+  // 3 x 5 grid (x 0-2, y 0-4), drawn with a round brush; letters sit 4 apart.
+  const LINES={"!":[[1,0,1,2.7],[1,4]],"%":[[0,4,2,0],[0.1,0.5],[1.9,3.5]],"(":[[1.5,0,0.8,1,0.8,3,1.5,4]],")":[[0.5,0,1.2,1,1.2,3,0.5,4]],"*":[[0,1,2,3],[2,1,0,3],[1,0.6,1,3.4]],"+":[[0,2,2,2],[1,1,1,3]],",":[[1,3.6,0.6,4.5]],"-":[[0,2,2,2]],".":[[1,4]],"/":[[2,0,0,4]],"0":[[0.5,0,1.5,0,2,0.5,2,3.5,1.5,4,0.5,4,0,3.5,0,0.5,0.5,0],[1.8,0.8,0.2,3.2]],"1":[[0.3,0.8,1,0,1,4],[0.3,4,1.7,4]],"2":[[0,0.5,0.5,0,1.5,0,2,0.5,2,1.5,0,4,2,4]],"3":[[0,0,2,0,1,1.8,1.5,1.8,2,2.3,2,3.5,1.5,4,0.5,4,0,3.5]],"4":[[1.6,4,1.6,0,0,2.8,2,2.8]],"5":[[2,0,0,0,0,1.8,1.5,1.8,2,2.3,2,3.5,1.5,4,0,4]],"6":[[1.8,0,0.8,0,0,1,0,3.5,0.5,4,1.5,4,2,3.5,2,2.5,1.5,2,0,2]],"7":[[0,0,2,0,0.8,4]],"8":[[0.5,2,0,1.5,0,0.5,0.5,0,1.5,0,2,0.5,2,1.5,1.5,2,0.5,2,0,2.5,0,3.5,0.5,4,1.5,4,2,3.5,2,2.5,1.5,2]],"9":[[2,2,0.5,2,0,1.5,0,0.5,0.5,0,1.5,0,2,0.5,2,3,1.2,4,0.2,4]],":":[[1,1],[1,3]],"<":[[2,0.5,0,2,2,3.5]],"=":[[0,1.3,2,1.3],[0,2.7,2,2.7]],">":[[0,0.5,2,2,0,3.5]],"?":[[0,0.5,0.5,0,1.5,0,2,0.5,2,1.2,1,2,1,2.7],[1,4]],"A":[[0,4,0,1,1,0,2,1,2,4],[0,2.3,2,2.3]],"B":[[0,2,0,0,1.4,0,2,0.5,2,1.5,1.4,2,0,2,0,4,1.4,4,2,3.5,2,2.5,1.4,2]],"C":[[2,0.3,1.6,0,0.5,0,0,0.5,0,3.5,0.5,4,1.6,4,2,3.7]],"D":[[0,0,0,4,1.1,4,2,3.1,2,0.9,1.1,0,0,0]],"E":[[2,0,0,0,0,4,2,4],[0,2,1.5,2]],"F":[[2,0,0,0,0,4],[0,2,1.5,2]],"G":[[2,0.5,1.5,0,0.5,0,0,0.5,0,3.5,0.5,4,1.5,4,2,3.5,2,2.2,1.1,2.2]],"H":[[0,0,0,4],[2,0,2,4],[0,2,2,2]],"I":[[0.2,0,1.8,0],[1,0,1,4],[0.2,4,1.8,4]],"J":[[2,0,2,3.5,1.5,4,0.5,4,0,3.5]],"K":[[0,0,0,4],[2,0,0,2.2],[0.7,1.5,2,4]],"L":[[0,0,0,4,2,4]],"M":[[0,4,0,0,1,2,2,0,2,4]],"N":[[0,4,0,0,2,4,2,0]],"O":[[0.5,0,1.5,0,2,0.5,2,3.5,1.5,4,0.5,4,0,3.5,0,0.5,0.5,0]],"P":[[0,4,0,0,1.5,0,2,0.5,2,1.5,1.5,2,0,2]],"Q":[[0.5,0,1.5,0,2,0.5,2,3.5,1.5,4,0.5,4,0,3.5,0,0.5,0.5,0],[1.2,3.1,2.1,4.2]],"R":[[0,4,0,0,1.5,0,2,0.5,2,1.5,1.5,2,0,2],[1,2,2,4]],"S":[[2,0.5,1.5,0,0.5,0,0,0.5,0,1.5,0.5,2,1.5,2,2,2.5,2,3.5,1.5,4,0.5,4,0,3.5]],"T":[[0,0,2,0],[1,0,1,4]],"U":[[0,0,0,3.5,0.5,4,1.5,4,2,3.5,2,0]],"V":[[0,0,1,4,2,0]],"W":[[0,0,0.4,4,1,2,1.6,4,2,0]],"X":[[0,0,2,4],[2,0,0,4]],"Y":[[0,0,1,2,2,0],[1,2,1,4]],"Z":[[0,0,2,0,0,4,2,4]],"_":[[0,4,2,4]]};
+  const word=w=>{
+    const ch=[...w.toUpperCase()];
+    let d="";
+    ch.forEach((c,i)=>{
+      (LINES[c]||[]).forEach(l=>{
+        if(l.length===2){d+="M"+(i*4+l[0])+" "+l[1]+"h0";return}
+        for(let k=0;k<l.length;k+=2)d+=(k?"L":"M")+(i*4+l[k])+" "+l[k+1];
+      });
+    });
+    const w2=(ch.length-1)*4+2+1.2;
+    return '<svg aria-hidden="true" viewBox="-0.6 -0.6 '+w2+' 5.4" style="width:'+(w2/5.4*0.82).toFixed(3)+'em"><path d="'+d+'"/></svg>';
+  };
+  document.querySelectorAll("h1,h2,h3,[data-lem]").forEach(el=>{
+    const text=el.textContent.trim();
+    el.setAttribute("aria-label",text);
+    el.classList.add("lem");
+    el.innerHTML=text.split(/\s+/).map(word).join(" ");
+  });
+}
+</script>
+</body>
+</html>

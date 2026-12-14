@@ -1,0 +1,32 @@
+newmtl FanBelt1Mtl
+Material Color
+Ka 0.0169881 0.0169881 0.0169881
+Kd 0.0169881 0.0169881 0.0169881
+Ks 0.000466339 0.000466339 0.000466339 
+
+d 1
+
+Ns 0
+
+map_Ka FanBelt1_diff.png
+map_Kd FanBelt1_diff.png
+map_d FanBelt1_diff.png
+
+map_Bump FanBelt1_nmap.png
+
+map_Ns FanBelt1_spec.png
+
+newmtl EngineWheel1Mtl
+Material Color
+Ka 0.103634 0.108711 0.14198
+Kd 0.103634 0.108711 0.14198
+Ks 0.0203204 0.0213159 0.0278393 
+
+d 1
+
+Ns 255
+
+map_Bump EngineWheel1_nmap.png
+
+map_Ns EngineWheel1_spec.png
+

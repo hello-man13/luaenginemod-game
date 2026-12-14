@@ -29,10 +29,17 @@ local function cellIsClear(x, z, cubes, radius)
     return false
   end
 
+  -- the big hall's blocks only matter near the hall (fast path search)
+  local box = cubes.buildingBox
+  local nearBuilding = not box or (x > box[1] - radius and x < box[2] + radius and
+    z > box[3] - radius and z < box[4] + radius)
   for _, cube in ipairs(cubes) do
-    local half = cube[4] * 0.5 + radius
-    if math.abs(x - cube[1]) < half and math.abs(z - cube[3]) < half then
-      return false
+    -- blocks high overhead (the hall's roof) don't block walking
+    if (nearBuilding or not cube.building) and cube[2] - cube[4] * 0.5 < 2.2 then
+      local half = cube[4] * 0.5 + radius
+      if math.abs(x - cube[1]) < half and math.abs(z - cube[3]) < half then
+        return false
+      end
     end
   end
   return true

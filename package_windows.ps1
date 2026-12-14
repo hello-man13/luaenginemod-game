@@ -44,8 +44,20 @@ try {
   Get-ChildItem -Path $bin -Filter "*.dll" -File |
     Copy-Item -Destination $runtimeBin
   Copy-Item (Join-Path $projectRoot "main.lua") $stage
+  Copy-Item (Join-Path $projectRoot "CREDITS.txt") $stage
   Copy-Item (Join-Path $projectRoot "weapon") $stage -Recurse
+  # C# depth buffer ("auto layering"); the game loads it with the .NET
+  # Framework that comes with Windows, or draws the old way without it.
+  $depthDll = Join-Path $projectRoot "csharp\DepthRaster.dll"
+  if (Test-Path $depthDll) {
+    $stageCsharp = Join-Path $stage "csharp"
+    New-Item -ItemType Directory -Path $stageCsharp -Force | Out-Null
+    Copy-Item $depthDll $stageCsharp
+  }
   Copy-Item (Join-Path $projectRoot "assets") $stage -Recurse
+  # Public server list settings (same file the Mac version reads).
+  $supabaseConfig = Join-Path $projectRoot "supabase_config.lua"
+  if (Test-Path $supabaseConfig) { Copy-Item $supabaseConfig $stage }
 
   $licenses = Join-Path $msys2Root "mingw64\share\licenses"
   if (Test-Path $licenses) {

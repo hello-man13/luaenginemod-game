@@ -70,6 +70,9 @@ return {
         duration = 0.7,
         position = { x = 0, y = 0, z = 0 },
         rotation = { x = 0, y = 0, z = 0 },
+        -- Hold the tilted pistol until the left hand has put the magazine in
+        -- (fraction of stage 2, 0.68 = the arm's insert keyframe), then turn back.
+        returnAfter = 0.68,
       },
     },
   },
@@ -117,6 +120,27 @@ return {
       skin = { x = 190, y = 139, z = 101 },
       hand = { x = 211, y = 158, z = 118 },
     },
+    -- pump.glb under the crossbow. R = reload in two stages: 1) the left
+    -- hand goes to the pump, pulls it back (the string is dragged back and
+    -- held) and pushes it forward; 2) the hand loads a bolt (bow.reloadDuration,
+    -- your crossbowReload keyframes). position/rotation like bow above.
+    pump = {
+      scale = 0.85,
+      position = { x = 0.4, y = -0.6, z = 0 },  -- just in front of the trigger
+      rotation = { x = 0, y = 90, z = 0 },
+      materialGamma = 0.45,
+      pullBack = 0.6,        -- how far it slides back toward you (crossbow units)
+      handBelow = 2.4,       -- left palm this far under the pump (the arm comes down to it)
+      reachDuration = 0.15,  -- seconds for the left hand to reach the pump (stage 1)
+      pullDuration = 0.32,   -- seconds to pull back
+      pushDuration = 0.28,   -- seconds to push forward
+    },
+    -- right click (hold): look through the crossbow's glass. You can shoot.
+    scope = {
+      zoom = 4,              -- how many times closer
+      speed = 7,             -- how fast it zooms in / out
+      radius = 0.46,         -- glass circle size (part of the screen height)
+    },
     string = {
       position = { x = 0.2, y = 0.05, z = 0 },
       rotation = { x = 0, y = -90, z = 0 },
@@ -130,5 +154,48 @@ return {
       gravity = -0.08,
       pluckSpeed = 1.8,
     },
+  },
+  -- Fork and knife (slot 5): knife in the right hand, fork in the left.
+  -- Left click slashes with the knife (uses swing1/swing2 above).
+  -- Right click next to a dead enemy: the knife cuts, the fork takes the bite
+  -- up to your mouth.
+  forkknife = {
+    knife = { scale = 0.42, rotation = { x = 0, y = -140, z = 0 }, position = { x = 0, y = 0, z = 0 },
+      anchor = { x = 0.70, y = 0.76 } },
+    fork = { scale = 0.42, rotation = { x = 0, y = 140, z = 0 }, position = { x = 0, y = 0, z = 0 },
+      anchor = { x = 0.30, y = 0.76 } },
+    damage = 3,
+    attackCooldown = 0.22,
+    missCooldown = 0.35,
+    reach = 2.2,
+    -- eating (right click next to a dead enemy). Phases are 0..1 of eatDuration:
+    -- fork holds the food -> knife saws a piece off -> fork takes it up to the
+    -- mouth -> om nom nom. Food: a dead enemy (with blood) or the steak on the table.
+    eatDuration = 3.4,
+    eatReach = 2.4,       -- metres from the body
+    heal = 15,            -- per piece
+    -- pieces cut off one by one, in this order (the hips stay)
+    eatOrder = { "leftForearm", "rightForearm", "leftShin", "rightShin", "leftUpperArm",
+      "rightUpperArm", "leftThigh", "rightThigh", "head", "chest" },
+    holdAt = 0.12,        -- fork pins the body
+    cutStart = 0.14,      -- knife starts sawing (sound, blood)
+    cutEnd = 0.4,         -- piece comes off, stuck on the fork
+    pickAt = 0.53,        -- fork starts lifting it
+    mouthAt = 0.68,       -- at the mouth
+    biteAt = 0.72,        -- om nom nom + blood
+    healAt = 0.86,        -- piece eaten, heal
+    backAt = 0.9,         -- fork goes back
+    -- extra fork turn while at the mouth (tip toward the mouth)
+    eatRotation = { x = 0, y = -40, z = -35 },
+    -- the arm can't reach all the way: slide the fork this much more toward
+    -- the mouth (screen pixels, z = closer)
+    eatMouthShift = { x = 110, y = 70, z = 0.45 },
+    -- the enemy piece on the fork tip (screen pixels from the fork's anchor)
+    piece = { scale = 0.13, offset = { x = 55, y = -95, z = 0 }, rotation = { x = -60, y = 0, z = 0 } },
+    -- steak on a plate on the table (only the steak uses the plate)
+    plate = { size = 0.45 },
+    steakHeal = 20,       -- per bite
+    steakRespawn = 20,    -- seconds until a new steak is served
+    steakPiece = { scale = 0.1, offset = { x = 55, y = -95, z = 0 }, rotation = { x = -60, y = 0, z = 0 } },
   },
 }

@@ -1,0 +1,166 @@
+LUA 3D ENGINE - CREDITS AND LICENSES
+====================================
+(The same list is in the game: start menu -> CREDITS. Edit weapon/credits.lua
+to change what the game shows.)
+
+MADE BY ME - HELLO-MAN13
+------------------------
+The game, engine, menus and all code (main.lua, weapon/*.lua, csharp/).
+Maps: Snow, City, Volcano Island, Frozen Lake.
+Block models, the buggy, the biplane and the animations.
+The shotgun model (assets/model/shotgun.obj, made in Roblox Studio).
+Weapon picker, sandbox and multiplayer. The Lem logo (Lua Engine Mod).
+Code help: Claude, an AI by Anthropic.
+Copyright (C) 2026 hello-man13. All rights reserved.
+
+MADE BY VALVE - NOT MADE BY ME
+------------------------------
+Valve Corporation owns these (Half-Life, Half-Life 2, Portal, Team Fortress 2).
+They are listed here so it is clear who made them; listing them does NOT give
+permission to use them. Replace them before sharing the game publicly.
+  assets/character/combine_soldier.glb            (Half-Life 2)
+  assets/character/male_07_garrys_mod_rig.glb     (Half-Life 2 citizen, Garry's Mod rig)
+  assets/model/portal/portalgun.glb               (Portal)
+  assets/model/orginal/half_life_1_pistol.glb     (Half-Life)
+  assets/footstep/pl_step1.wav, pl_step2.wav      (Half-Life)
+  assets/weapon(sound)/crossbow/xbow_fire1.wav, xbow_reload1.wav, scock1.wav
+  assets/weapon(sound)/pistol reload,fire/pl_gun3.wav, reload1.wav, 357_reload1.wav
+  assets/weapon(sound)/egon_windup2.wav, egon_run3.wav, egon_off1.wav
+  assets/weapon(sound)/explode5.wav
+  assets/sound/food/tf2-heavy-om-nom-nom-sound-effect.mp3   (Team Fortress 2)
+(Found by their file names. If any of these were really made by someone else,
+move them to the right section.)
+
+SKETCHFAB - CREATIVE COMMONS ATTRIBUTION 4.0 (CC-BY-4.0)
+--------------------------------------------------------
+  assets/model/colt_peacemaker.glb
+    "Colt Peacemaker" by Wilbruh (https://sketchfab.com/mirz1911)
+    https://sketchfab.com/3d-models/colt-peacemaker-c5b9f236c0d14038993d461a27be17de
+    License: https://creativecommons.org/licenses/by/4.0/
+    Changed for the game: fewer triangles, the screws and one small rod left
+    out, the cylinder and hammer move.
+  assets/model/shotgun_shells.glb
+    "Shotgun shells" by Fainclaw (https://sketchfab.com/Fainclaw)
+    https://sketchfab.com/3d-models/shotgun-shells-9cfa8e7ecd064254b2c9b4710f1d024d
+    License: https://creativecommons.org/licenses/by/4.0/
+    Changed for the game: only the fired shell is used, with fewer triangles.
+  assets/model/revolver_speedloader.glb
+    "Revolver Speedloader" by BanditDragon (https://sketchfab.com/BanditDragon)
+    https://sketchfab.com/3d-models/revolver-speedloader-cf8f47d74bbb444190344274b62d0c91
+    License: https://creativecommons.org/licenses/by/4.0/
+    Changed for the game: one cartridge without its bullet is used as the
+    empty revolver case, plain brass, with fewer triangles; the whole
+    speedloader is held in the revolver's reload, with fewer triangles and
+    its rounds plain brass with grey bullets.
+
+FREESOUND COMMUNITY (PIXABAY CONTENT LICENSE)
+---------------------------------------------
+  assets/sound/engine/freesound_community-airplane-start-propeller-94940.mp3
+  assets/sound/engine/freesound_community-prop-plane-14513.mp3
+
+DOWNLOADED ONLINE - MAKER NOT WRITTEN DOWN YET
+----------------------------------------------
+Write the website and the license next to each one when you find them.
+  Models: assets/model/orginal/Bow.glb, crossbow.glb, crowbar.glb,
+          g19_magazine.glb, pump.glb
+          assets/model/engine/ (engine.obj, engine.mtl and textures)
+          assets/model/food/dinner_plate.glb, fork_and_knife.glb, steak.glb
+          assets/model/plane.obj
+  Sounds: assets/sound/engine/car-engine-running.mp3, car-engine-startin.mp3
+          assets/sound/explosion3.mp3
+          assets/sound/food/knife-cut.mp3, knife-draw.mp3, slice-sfx.mp3
+          assets/sound/sam voice system/sam fps syste.wav
+          assets/monitorbeep2.wav
+          assets/weapon(sound)/balloon-pop.mp3, close ammo.wav,
+            crowbar/ (clang and swing), flamethrower-*.wav/mp3,
+            grass clang.mp3, grass step.wav, metal clang.mp3,
+            propeller-plane-*.wav, rpg-*.wav, rpgshoot.wav,
+            tank ammo fill.wav, tank shoot.mp3, thruster.wav,
+            revolver/ (revolver shoot.mp3, revolver reload.mp3),
+            shotgun/ (shotgun shoot.mp3, pump.mp3, shotgun shell reload.mp3)
+
+FREE LIBRARIES
+--------------
+LuaJIT (MIT license)       https://luajit.org/
+SDL2, SDL2_image, SDL2_mixer (zlib license)   https://libsdl.org/
+Mono, for C# on Mac (MIT license)   https://www.mono-project.com/
+curl (curl license)        https://curl.se/
+Windows build: the other libraries in runtime/bin come with their own license
+files in runtime/licenses.
+
+--- LuaJIT license ---
+===============================================================================
+LuaJIT -- a Just-In-Time Compiler for Lua. https://luajit.org/
+
+Copyright (C) 2005-2026 Mike Pall. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+[ MIT license: https://www.opensource.org/licenses/mit-license.php ]
+
+===============================================================================
+[ LuaJIT includes code from Lua 5.1/5.2, which has this license statement: ]
+
+Copyright (C) 1994-2012 Lua.org, PUC-Rio.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+===============================================================================
+[ LuaJIT includes code from dlmalloc, which has this license statement: ]
+
+This is a version (aka dlmalloc) of malloc/free/realloc written by
+Doug Lea and released to the public domain, as explained at
+https://creativecommons.org/licenses/publicdomain
+
+===============================================================================
+
+--- SDL2 license (SDL2_image and SDL2_mixer use the same zlib license) ---
+Copyright (C) 2026 Sam Lantinga <slouken@libsdl.org>
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required. 
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.

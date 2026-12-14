@@ -1,0 +1,6 @@
+{
+  "runtime.version": "LuaJIT",
+  "diagnostics.globals": ["csharp", "csharpVersion", "player"],
+  "diagnostics.disable": ["need-check-nil", "undefined-field", "inject-field", "param-type-mismatch", "cast-local-type", "ambiguity-1"],
+  "workspace.ignoreDir": [".vscode", "dist", "Lua"]
+}
