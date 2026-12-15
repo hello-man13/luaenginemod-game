@@ -76,14 +76,11 @@
 		{
 			"label": "Build Portable Windows Game (EXE + ZIP)",
 			"type": "shell",
-			"command": "powershell.exe",
-			"args": [
-				"-NoProfile",
-				"-ExecutionPolicy",
-				"Bypass",
-				"-File",
-				"${workspaceFolder}\\package_windows.ps1"
-			],
+			"command": "./make_windows_package.sh",
+			"args": [],
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
 			"windows": {
 				"command": "powershell.exe",
 				"args": [

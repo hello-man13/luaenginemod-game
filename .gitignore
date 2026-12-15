@@ -16,3 +16,8 @@ r.txt
 .claude/
 dist/luaenginemod-site/
 dist/luaenginemod-site.zip
+
+# Windows package (built by make_windows_package.sh)
+.windows-build-cache/
+dist/Lua3DEngine-Windows-x64/
+dist/Lua3DEngine-Windows-x64.zip
