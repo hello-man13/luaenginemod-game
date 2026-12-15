@@ -12,7 +12,12 @@
 --                 HOLD (keep the button down to keep holding)
 --
 -- GUNS (lying in front of you; everything is worked by hand):
---   PISTOL    fire. Never runs dry.
+--   PISTOL    17 in the magazine + 1 in the chamber. Empty: the slide stays
+--             back. FLICK the gun hand LEFT (fast): the magazine drops out.
+--             The OTHER hand presses GRAB (away from the table): it takes a
+--             full magazine - put it UNDER THE GRIP: it clicks in. Then the
+--             other hand on the SLIDE (top, at the back) and GRAB: it racks a
+--             round in. (A magazine swapped before it is empty: no rack.)
 --   REVOLVER  6 chambers, single action: FIRE once cocks the hammer, FIRE
 --             again shoots the chamber at the top. FAN IT: hold it in one
 --             hand, press FIRE on the other hand (near the gun).
@@ -39,7 +44,9 @@
 --   CROWBAR, FORK AND KNIFE   SWING THE HAND (fast) - the end hits what it
 --             goes through: the enemy, players (deathmatch), props, walls.
 --   SPIKE SHIELD   swing it to hit, FIRE: bash.
---   CROSSBOW  FIRE, then it pulls the string back by itself (1.4 s).
+--   CROSSBOW  one bolt. FIRE, then it is empty: the OTHER hand presses GRAB
+--             - it takes a bolt - and lays it ON TOP of the crossbow: it
+--             goes on and the string is drawn.
 --   PORTAL GUN  FIRE: blue, FIRE again: orange (they take turns).
 --   PAINT GUN  hold FIRE.   FLAMETHROWER  hold FIRE.
 --   ROCKET LAUNCHER  FIRE. Then it is empty: the OTHER hand presses GRAB -
@@ -86,7 +93,10 @@ local MELEE = {
   shield = { fixed = 20, player = 20, force = 12, hit = "clang", miss = "swing" },
 }
 local SWING_SPEED = 2.6 -- metres a second at the end: a swing
-local CROSSBOW = { range = 60, force = 8, reload = 1.4 }
+local CROSSBOW = { range = 60, force = 8 }
+local PISTOL = { mag = 17, magSize = 0.125 } -- (rounds; the magazine's height, metres)
+local BOLT_SIZE = 0.42  -- metres, a crossbow bolt
+local LOAD_REACH = 0.12 -- how close a magazine / bolt must get to where it goes
 local MOUTH_REACH = 0.25 -- how close the rocket hand must get to the launcher's mouth
 local SHOTGUN = { tube = 7, pellets = 8, damage = 6, range = 30, spread = 0.065, force = 3,
   travel = 0.1, wheel = 0.035 } -- (the pump slides 10 cm; one wheel click moves it 3.5 cm)
@@ -316,6 +326,28 @@ local function prepareModels()
       if ok then models[id] = m else io.stderr:write("Desk VR: no ", id, " model: ", tostring(m), "\n") end
     end
   end
+  if not models.loadTried then
+    models.loadTried = true
+    -- a loose model: its sides sorted longest first and laid along
+    -- `along` (model axes), this long, centred on 0
+    local function loose(get, size, along)
+      local mesh, b, textures = get()
+      if not mesh or not b or #mesh == 0 then return nil end
+      local lo, hi = { b.minX, b.minY, b.minZ }, { b.maxX, b.maxY, b.maxZ }
+      local order = { 1, 2, 3 }
+      table.sort(order, function(a, c) return hi[a] - lo[a] > hi[c] - lo[c] end)
+      local s = size / (hi[order[1]] - lo[order[1]])
+      local list = copyTriangles(mesh, function(...)
+        local v, out = { ... }, { 0, 0, 0 }
+        for rank, a in ipairs(order) do out[along[rank]] = (v[a] - (lo[a] + hi[a]) * 0.5) * s end
+        return out[1], out[2], out[3]
+      end)
+      return { parts = { body = list }, textures = textures, grip = { 0, 0, 0 }, muzzle = { 0, 0, 0 } }
+    end
+    -- the magazine stands up (tall side y, front-back z); the bolt lies along z
+    if env.magazineModel then models.mag = loose(env.magazineModel, PISTOL.magSize, { 2, 3, 1 }) end
+    if env.boltModel then models.bolt = loose(env.boltModel, BOLT_SIZE, { 3, 1, 2 }) end
+  end
   if models.ready then return end
   -- pistol: the game's own first-person pistol, its long side PISTOL_SIZE.
   -- Its file points the barrel to -z: turned half round (x and z flipped).
@@ -328,6 +360,19 @@ local function prepareModels()
         parts = { body = copyTriangles(mesh, function(x, y, z) return -(x - cx) * s, (y - cy) * s, -(z - cz) * s end) },
         textures = textures, grip = { 0, -0.04, -0.03 }, muzzle = { 0, 0.01, 0.1 },
       }
+      local p = models.pistol
+      local low, top, back = math.huge, -math.huge, math.huge
+      for _, t in ipairs(p.parts.body) do
+        for i = 1, 3 do
+          local v = t[i]
+          low, top, back = math.min(low, v[2]), math.max(top, v[2]), math.min(back, v[3])
+        end
+      end
+      -- the magazine: up inside the grip, its floor plate just under it;
+      -- a new one goes in from below; the slide is racked at its back
+      p.magAt = { 0, low + PISTOL.magSize * 0.5 - 0.006, p.grip[3] - 0.005 }
+      p.well = { 0, low - 0.04, p.grip[3] }
+      p.slide = { 0, top, back + 0.025 }
     end
   end
   local guns = env.guns and env.guns()
@@ -479,7 +524,10 @@ local function newItem(kind)
   elseif kind == "shotgun" then
     item.tube, item.chamber, item.pump, item.back = SHOTGUN.tube, "loaded", 0, false
   elseif kind == "crossbow" then
-    item.cool = 0
+    item.bolt = true
+  elseif kind == "pistol" then
+    -- the magazine (nil: none in), the round in the chamber, the slide held back
+    item.mag, item.chamber, item.locked = { rounds = PISTOL.mag }, true, false
   end
   return item
 end
@@ -577,6 +625,19 @@ local function interact(hand)
       local x, y, z = pointOf(item, frame, p)
       return distance(x, y, z, hx, hy, hz) < (reach or PART_REACH)
     end
+    if item.kind == "pistol" and m and m.slide and near(m.slide, PART_REACH * 0.8) then
+      -- rack the slide: the round in the chamber (if any) flies out, the
+      -- next one from the magazine goes in
+      if item.mag and item.mag.rounds > 0 then
+        item.mag.rounds = item.mag.rounds - 1
+        item.chamber = true
+      else
+        item.chamber = false
+      end
+      item.locked = false
+      env.playFile("reload")
+      return
+    end
     if item.kind == "shotgun" and m then
       if not pumpHandOf(item) and near(m.pump) then
         hand.onPump = item
@@ -613,7 +674,15 @@ local function interact(hand)
       return
     end
   end
-  tryGrab(hand)
+  if tryGrab(hand) then return end
+  -- nothing to pick up here: a new magazine / bolt for the gun in the other hand
+  if item and item.kind == "pistol" and not item.mag then
+    hand.round = { kind = "mag", heldBy = hand }
+    env.sound("reloadStart")
+  elseif item and item.kind == "crossbow" and not item.bolt then
+    hand.round = { kind = "bolt", heldBy = hand }
+    env.sound("reloadStart")
+  end
 end
 
 -- ---------- shooting ----------
@@ -625,9 +694,23 @@ end
 
 local function shootPistol(hand, item)
   if hand.cool > 0 then return end
+  if not item.chamber then
+    env.playFile("dryFire") -- (click: nothing in the chamber)
+    hand.cool = 0.18
+    if not item.mag then env.say("NO MAGAZINE - OTHER HAND: GRAB ONE, PUT IT UNDER THE GRIP")
+    elseif item.mag.rounds > 0 then env.say("RACK THE SLIDE: OTHER HAND ON THE BACK OF THE SLIDE, GRAB")
+    else env.say("PISTOL EMPTY - FLICK LEFT TO DROP THE MAGAZINE") end
+    return
+  end
   local frame = itemFrame(item)
   env.fire(muzzle(item, frame), frame.f)
   hand.cool, hand.kick, hand.flash = 0.18, 0.12, 0.06
+  -- the next round comes up from the magazine; the last one leaves the slide back
+  if item.mag and item.mag.rounds > 0 then
+    item.mag.rounds = item.mag.rounds - 1
+  else
+    item.chamber, item.locked = false, true
+  end
 end
 
 local function shootRevolver(hand, item)
@@ -669,11 +752,16 @@ local function shootShotgun(hand, item)
 end
 
 local function shootCrossbow(hand, item)
-  if item.cool > 0 then return end
+  if not item.bolt then
+    env.playFile("dryFire")
+    env.say("NO BOLT - OTHER HAND: GRAB ONE, LAY IT ON TOP OF THE CROSSBOW")
+    return
+  end
+  item.bolt = false
   local frame = itemFrame(item)
   env.gunRay(muzzle(item, frame), frame.f, env.damage and env.damage("crossbow") or 34, CROSSBOW.range, CROSSBOW.force)
   env.sound("crossbowFire")
-  item.cool, hand.kick = CROSSBOW.reload, 0.25
+  hand.kick = 0.25
 end
 
 local function shootPortal(hand, item)
@@ -753,8 +841,21 @@ end
 
 -- the revolver's cylinder: flicked out to the left (the empty cases fall
 -- out) or back in to the right
+local drops = {} -- magazines falling out of a pistol: { frame, vy, t }
 local function flick(hand, speed)
   local item = hand.holding
+  if item and item.kind == "pistol" and item.mag and speed < -FLICK and hand.flickCool <= 0 then
+    local m = models.pistol
+    local frame = itemFrame(item)
+    if m and m.magAt then
+      local x, y, z = pointOf(item, frame, m.magAt)
+      drops[#drops + 1] = { frame = { o = { x, y, z }, f = frame.f, r = frame.r, u = frame.u }, vy = -0.5, t = 0 }
+    end
+    item.mag = nil
+    env.playFile("reload")
+    hand.flickCool = 0.35
+    return
+  end
   if not item or item.kind ~= "revolver" or hand.flickCool > 0 then return end
   if speed < -FLICK and not item.open then
     item.open, item.cocked = true, false
@@ -1045,9 +1146,32 @@ function V.update(dt, playing, now)
         pressFire(hand)
       end
       if hand.holding and isMelee(hand.holding.kind) then updateMelee(hand, hand.holding, dt) end
-      if hand.round then
+      local gun = otherHand(hand).holding
+      if hand.round and hand.round.kind ~= "round" then
+        -- a magazine under the pistol's grip / a bolt on top of the crossbow: it goes in
+        local want = hand.round.kind == "mag" and "pistol" or "crossbow"
+        prepareModels()
+        local m = gun and gun.kind == want and models[want]
+        if m then
+          local frame = itemFrame(gun)
+          local spot = want == "pistol" and m.well or { m.muzzle[1], m.muzzle[2] + 0.03, (m.grip[3] + m.muzzle[3]) * 0.5 }
+          local x, y, z = pointOf(gun, frame, spot)
+          local hx, hy, hz = handWorld(hand)
+          if distance(x, y, z, hx, hy, hz) < LOAD_REACH * (want == "crossbow" and 1.6 or 1) then
+            hand.round = nil
+            if want == "pistol" then
+              gun.mag = { rounds = PISTOL.mag }
+              env.playFile("shell")
+              -- (the slide held back after the last shot: it does not go home by itself)
+            else
+              gun.bolt = true
+              env.sound("crossbowReload")
+            end
+          end
+        end
+      elseif hand.round then
         -- a rocket in this hand: at the launcher's mouth it snaps in
-        local launcher = otherHand(hand).holding
+        local launcher = gun
         if launcher and launcher.kind == "rocket" then
           local frame = itemFrame(launcher)
           local eye = gadgetEye(launcher, frame)
@@ -1079,11 +1203,12 @@ function V.update(dt, playing, now)
   end
   for _, item in ipairs(items) do
     if item.kind == "revolver" then updateSpin(item, dt) end
-    if item.kind == "crossbow" then
-      local before = item.cool
-      item.cool = math.max(0, item.cool - dt)
-      if before > 0 and item.cool == 0 then env.sound("crossbowReload") end -- (the string is back)
-    end
+  end
+  for i = #drops, 1, -1 do -- (a dropped magazine falls, then is gone)
+    local d = drops[i]
+    d.t, d.vy = d.t + dt, d.vy - 9.8 * dt
+    d.frame.o[2] = d.frame.o[2] + d.vy * dt
+    if d.t > 0.9 then table.remove(drops, i) end
   end
   if not (V.on and playing) then return end
   if #items == 0 then
@@ -1174,6 +1299,16 @@ local function drawItem(item, frame, depthScale)
       env.drawMesh(ps.list, ps.textures, function(x, y, z) return place(x, y, z - back) end, depthScale)
     end
   end
+  -- the pistol's magazine (in the grip) and the crossbow's bolt (on top)
+  if item.kind == "pistol" and item.mag and m.magAt and models.mag then
+    local a = m.magAt
+    env.drawMesh(models.mag.parts.body, models.mag.textures, function(x, y, z) return place(a[1] + x, a[2] + y, a[3] + z) end, depthScale)
+  end
+  if item.kind == "crossbow" and item.bolt and models.bolt then
+    local mz, gz = m.muzzle, m.grip
+    local y, z = mz[2] + 0.012, mz[3] - BOLT_SIZE * 0.5 + 0.02
+    env.drawMesh(models.bolt.parts.body, models.bolt.textures, function(x2, y2, z2) return place(x2, y + y2, z + z2) end, depthScale)
+  end
   -- the revolver's rounds and empty cases, each in its chamber
   if item.kind == "revolver" and m.drum then
     local meshes = prepareRounds(m.drum)
@@ -1195,6 +1330,7 @@ function V.draw()
   for _, item in ipairs(items) do
     if not item.heldBy then drawItem(item, itemFrame(item), 1) end
   end
+  for _, d in ipairs(drops) do drawItem({ kind = "mag" }, d.frame, 1) end
   -- your arms (the character rig) reach for the mice's spots - or, for a
   -- hand on the shotgun's pump, for the pump. Always in front of the world.
   local viewDepth = env.viewDepth()
@@ -1341,13 +1477,24 @@ end
 
 -- what a gun in a hand says on screen: its rounds and what to do next
 local function status(item)
-  if item.kind == "pistol" then return "PISTOL", nil end
+  if item.kind == "pistol" then
+    local text = "PISTOL " .. (item.mag and item.mag.rounds or "-") .. "+" .. (item.chamber and 1 or 0)
+    if not item.mag then
+      return text .. "  NO MAGAZINE", "OTHER HAND: GRAB (TAKES A MAGAZINE), PUT IT UNDER THE GRIP"
+    end
+    if not item.chamber then
+      if item.mag.rounds == 0 then return text .. "  EMPTY", "FLICK LEFT FAST: DROP THE MAGAZINE" end
+      return text, "RACK IT: OTHER HAND ON THE BACK OF THE SLIDE, GRAB"
+    end
+    return text, nil
+  end
   if isGadget(item.kind) then
     if item.kind == "shield" then return "SPIKE SHIELD", "SWING IT TO HIT   FIRE: BASH" end
     return env.gadgets.vrStatus(item.kind)
   end
   if item.kind == "crossbow" then
-    return "CROSSBOW " .. (item.cool > 0 and "RELOADING..." or "READY"), nil
+    if item.bolt then return "CROSSBOW  BOLT ON", nil end
+    return "CROSSBOW  NO BOLT", "OTHER HAND: GRAB (TAKES A BOLT), LAY IT ON TOP OF THE CROSSBOW"
   end
   if item.kind == "portalgun" then return "PORTAL GUN  NEXT: " .. (item.orange and "ORANGE" or "BLUE"), nil end
   if MESH_WEAPONS[item.kind] and MESH_WEAPONS[item.kind].melee then
@@ -1413,7 +1560,9 @@ function V.drawHud(width, height)
         side == "left" and { 140, 180, 255 } or { 255, 190, 130 } }
       if help then lines[#lines + 1] = { "  " .. help, { 255, 230, 140 } } end
     elseif hand.round then
-      lines[#lines + 1] = { (side == "left" and "LEFT" or "RIGHT") .. ": ROCKET - PUT IT IN THE LAUNCHER'S FRONT",
+      local what = hand.round.kind == "mag" and "MAGAZINE - PUT IT UNDER THE PISTOL'S GRIP" or
+        hand.round.kind == "bolt" and "BOLT - LAY IT ON TOP OF THE CROSSBOW" or "ROCKET - PUT IT IN THE LAUNCHER'S FRONT"
+      lines[#lines + 1] = { (side == "left" and "LEFT" or "RIGHT") .. ": " .. what,
         side == "left" and { 140, 180, 255 } or { 255, 190, 130 } }
     elseif hand.onPump then
       lines[#lines + 1] = { (side == "left" and "LEFT" or "RIGHT") .. ": ON THE PUMP - SCROLL BACK / FORWARD",
@@ -1437,7 +1586,7 @@ end
 -- weaponModel(id) (mesh, textures, preserve, picture turn), gadgets (weapon/gadgets.lua),
 -- melee(from, dir, length, damage, playerDamage, force), portal(colour), damage(kind),
 -- flushModels(),
--- arms(reach), pistolModel(), guns(), gunRay(origin, dir, damage, range, force),
+-- arms(reach), pistolModel(), magazineModel(), boltModel(), guns(), gunRay(origin, dir, damage, range, force),
 -- fire(origin, direction) (the pistol), sound(name), playFile(name), say(text),
 -- color(r,g,b), rect(x,y,w,h), text(t,x,y,scale,r,g,b), settings(), saveSettings()
 function V.init(e)

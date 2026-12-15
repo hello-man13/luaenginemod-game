@@ -10566,6 +10566,9 @@ player.vr.init({
     end
   end,
   pistolModel=function() return pistolMesh,pistolBounds,pistolTextures end,
+  -- the pistol's magazine and the crossbow's bolt (loaded by hand in Desk VR)
+  magazineModel=function() return magazineMesh,magazineBounds,magazineTextures end,
+  boltModel=function() return bowMesh,bowBounds,bowTextures end,
   -- the other weapons: mesh, textures, keep-texture-brightness, the picture's turn
   weaponModel=function(id)
     local mesh,textures,preserve=player.weaponIconModel(id)
